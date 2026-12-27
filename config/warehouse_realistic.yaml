@@ -1,0 +1,97 @@
+# =============================================================================
+# 리얼 물류창고 레이아웃 (좁은 단일 차선 랙 통로 + 산업용 리프트 AMR 0.56m 폭 기준)
+# =============================================================================
+# 크기: 20m (x: 0..20) x 14m (y: 0..14)
+# 핵심 변경:
+#   - 랙 크기를 키워 랙 사이 실제 통로 폭을 ~1.15m로 축소!
+#     (폭 0.56m AMR 1대만 통과 가능, 2대가 옆으로 비켜 지나갈 수 없는 진짜 창고 비율)
+#   - 일방통행 순환 + 드라이브스루 입/출고 컨베이어 + 벽면 충전 도킹 스테이션
+# =============================================================================
+
+warehouse:
+  width: 20.0
+  height: 14.0
+  # 3단 철제 파렛트 랙 4블록 (랙 폭 3.1m x 3.2m -> 중앙/상하 통로 유효 폭 ~1.15m!)
+  racks:
+    - {name: "Rack_NW", cx: 7.75,  cy: 9.5, sx: 3.1, sy: 3.2, sz: 2.4}
+    - {name: "Rack_NE", cx: 12.25, cy: 9.5, sx: 3.1, sy: 3.2, sz: 2.4}
+    - {name: "Rack_SW", cx: 7.75,  cy: 4.5, sx: 3.1, sy: 3.2, sz: 2.4}
+    - {name: "Rack_SE", cx: 12.25, cy: 4.5, sx: 3.1, sy: 3.2, sz: 2.4}
+
+spawns:
+  - {id: "robot_1", node: "C1"}
+  - {id: "robot_2", node: "C2"}
+  - {id: "robot_3", node: "C3"}
+  - {id: "robot_4", node: "W_TOP"}
+  - {id: "robot_5", node: "W_BOT"}
+  - {id: "robot_6", node: "E_TOP"}
+  - {id: "robot_7", node: "E_BOT"}
+  - {id: "robot_8", node: "M_MID"}
+
+nodes:
+  # 서쪽 벽면 충전 도킹 스테이션 (C1~C3)
+  C1:    {x: 1.6,  y: 1.8,  type: "charger"}
+  C2:    {x: 1.6,  y: 7.0,  type: "charger"}
+  C3:    {x: 1.6,  y: 12.2, type: "charger"}
+
+  # 입고 컨베이어 상차존 (Inbound P1, P2)
+  P1:    {x: 3.8,  y: 9.5,  type: "pickup"}
+  P2:    {x: 3.8,  y: 4.5,  type: "pickup"}
+
+  # 서쪽 통로 교차로
+  W_TOP: {x: 5.4,  y: 12.2, type: "intersection"}
+  W_MID: {x: 5.4,  y: 7.0,  type: "intersection"}
+  W_BOT: {x: 5.4,  y: 1.8,  type: "intersection"}
+
+  # 중앙 좁은 랙 통로 교차로 (유효폭 1.4m -> AMR 1대 전용!)
+  M_TOP: {x: 10.0, y: 12.2, type: "intersection"}
+  M_MID: {x: 10.0, y: 7.0,  type: "intersection"}
+  M_BOT: {x: 10.0, y: 1.8,  type: "intersection"}
+
+  # 동쪽 통로 교차로
+  E_TOP: {x: 14.6, y: 12.2, type: "intersection"}
+  E_MID: {x: 14.6, y: 7.0,  type: "intersection"}
+  E_BOT: {x: 14.6, y: 1.8,  type: "intersection"}
+
+  # 출고 컨베이어 하차존 (Outbound D1, D2)
+  D1:    {x: 17.6, y: 9.5,  type: "dropoff"}
+  D2:    {x: 17.6, y: 4.5,  type: "dropoff"}
+
+edges:
+  - [C1, W_BOT]
+  - [C2, W_MID]
+  - [C3, W_TOP]
+
+directed_edges:
+  - [W_MID, W_TOP]
+  - [W_MID, W_BOT]
+  - [W_MID, P1]
+  - [P1, W_TOP]
+  - [W_MID, P2]
+  - [P2, W_BOT]
+  - [W_TOP, M_TOP]
+  - [M_TOP, E_TOP]
+  - [W_BOT, M_BOT]
+  - [M_BOT, E_BOT]
+  - [E_MID, M_MID]
+  - [M_MID, W_MID]
+  - [M_TOP, M_MID]
+  - [M_BOT, M_MID]
+  - [E_TOP, E_MID]
+  - [E_BOT, E_MID]
+  - [E_TOP, D1]
+  - [D1, E_MID]
+  - [E_BOT, D2]
+  - [D2, E_MID]
+
+benchmark_orders:
+  - {id: "ORD-01", pickup: "P1", dropoff: "D1", release_sec: 1.0, priority: "normal"}
+  - {id: "ORD-02", pickup: "P2", dropoff: "D2", release_sec: 1.5, priority: "normal"}
+  - {id: "ORD-03", pickup: "P1", dropoff: "D2", release_sec: 2.0, priority: "urgent"}
+  - {id: "ORD-04", pickup: "D1", dropoff: "P2", release_sec: 3.0, priority: "normal"}
+  - {id: "ORD-05", pickup: "D2", dropoff: "P1", release_sec: 4.0, priority: "urgent"}
+  - {id: "ORD-06", pickup: "P2", dropoff: "D1", release_sec: 8.0, priority: "normal"}
+  - {id: "ORD-07", pickup: "P1", dropoff: "D2", release_sec: 10.0, priority: "normal"}
+  - {id: "ORD-08", pickup: "D1", dropoff: "P1", release_sec: 14.0, priority: "urgent"}
+  - {id: "ORD-09", pickup: "D2", dropoff: "P2", release_sec: 16.0, priority: "normal"}
+  - {id: "ORD-10", pickup: "P1", dropoff: "D1", release_sec: 20.0, priority: "normal"}

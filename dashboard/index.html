@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Warehouse FMS Control Room — 실시간 다중 로봇 관제</title>
+<style>
+  :root {
+    --bg: #0b1018;
+    --panel: #131b28;
+    --card: #192334;
+    --card-hi: #1f2c42;
+    --border: #27364d;
+    --text: #e8eef6;
+    --muted: #8ea1bc;
+    --blue: #38bdf8;
+    --green: #34d399;
+    --warn: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Top Control Bar */
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; }
+  .live-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 10px var(--green); animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  .title { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.02em; }
+  .subtitle { font-size: 0.78rem; color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill {
+    padding: 4px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+    background: rgba(56,189,248,0.14); color: var(--blue); border: 1px solid rgba(56,189,248,0.3);
+  }
+  .pill.green { background: rgba(52,211,153,0.14); color: var(--green); border-color: rgba(52,211,153,0.3); }
+  .pill.warn { background: rgba(251,191,36,0.14); color: var(--warn); border-color: rgba(251,191,36,0.3); }
+
+  /* KPI Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    padding: 12px 20px 0;
+  }
+  @media (max-width: 1080px) { .kpi-strip { grid-template-columns: repeat(3, 1fr); } }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .kpi .k { font-size: 0.73rem; color: var(--muted); }
+  .kpi .v { font-size: 1.22rem; font-weight: 800; margin-top: 2px; }
+
+  /* Main 2-column layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+    padding: 14px 20px 20px;
+    flex: 1;
+  }
+  @media (max-width: 1120px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .panel-title { font-size: 0.94rem; font-weight: 800; }
+
+  canvas {
+    width: 100%; height: auto; background: #080c12;
+    border: 1px solid var(--border); border-radius: 10px; cursor: pointer;
+  }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    background: rgba(56,189,248,0.14); color: var(--blue); border: 1px solid rgba(56,189,248,0.5);
+    border-radius: 8px; padding: 7px 12px; font-weight: 700; font-size: 0.81rem; cursor: pointer;
+    transition: 0.15s;
+  }
+  button:hover { background: rgba(56,189,248,0.28); }
+  button.urgent { background: rgba(251,191,36,0.16); color: var(--warn); border-color: rgba(251,191,36,0.6); }
+  button.urgent:hover { background: rgba(251,191,36,0.3); }
+  button.danger { background: rgba(248,113,113,0.14); color: var(--red); border-color: rgba(248,113,113,0.55); padding: 4px 9px; font-size: 0.75rem; }
+  button.danger.active { background: var(--red); color: #160707; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.76rem; color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+  /* Fleet Robot Cards */
+  .fleet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .rcard {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; border-left: 4px solid var(--blue);
+    display: flex; flex-direction: column; gap: 7px; cursor: pointer; transition: 0.15s;
+  }
+  .rcard:hover { background: var(--card-hi); }
+  .rcard.selected { box-shadow: 0 0 0 2px var(--blue); }
+  .rcard.fault { border-left-color: var(--red); background: rgba(248,113,113,0.08); }
+  .rcard-top { display: flex; justify-content: space-between; align-items: center; }
+  .rid { font-weight: 800; font-size: 0.92rem; display: flex; align-items: center; gap: 6px; }
+  .st-badge {
+    font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+  }
+  .batt-wrap { display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--muted); }
+  .batt-bar { flex: 1; height: 7px; background: #0a0f17; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .batt-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+  .cmd-line { font-size: 0.79rem; color: #dbe7f7; }
+  .path-chain {
+    font-family: "JetBrains Mono", Consolas, monospace; font-size: 0.72rem;
+    color: #93c5fd; background: #0a0f17; border-radius: 6px; padding: 5px 7px;
+    overflow-x: auto; white-space: nowrap;
+  }
+  .rcard-foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--muted); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; }
+  .tab-btn {
+    background: #0c121b; color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 11px; border-radius: 7px; font-size: 0.79rem; font-weight: 700;
+  }
+  .tab-btn.active { background: rgba(56,189,248,0.18); color: var(--blue); border-color: var(--blue); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+  th { color: var(--muted); font-weight: 700; }
+
+  .log-box {
+    background: #080c12; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 11px; font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.75rem; color: #bdd0e6; max-height: 205px; overflow-y: auto; line-height: 1.55;
+  }
+  .toast-wrap {
+    position: fixed; top: 16px; right: 18px; z-index: 999;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .toast {
+    background: #142238; border: 1px solid var(--blue); border-left: 4px solid var(--blue);
+    color: var(--text); padding: 10px 14px; border-radius: 9px; font-size: 0.83rem; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); animation: fadeIn 0.2s ease;
+  }
+  .toast.urgent { border-color: var(--red); border-left-color: var(--red); background: #2b1418; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<header>
+  <div class="brand-wrap">
+    <div class="live-dot" id="liveDot"></div>
+    <div>
+      <div class="title">Warehouse FMS Control Room</div>
+      <div class="subtitle">Isaac Sim 3D / 2D 실시간 다중 로봇 관제 · VDA 5050 v2.0</div>
+    </div>
+  </div>
+  <div class="meta">
+    <span class="pill" id="pLoc">Loc: GT</span>
+    <span class="pill" id="pDispatch">Dispatch: -</span>
+    <span class="pill green" id="pTraffic">Traffic: -</span>
+    <span class="pill warn" id="pClock">Elapsed: 0.0s</span>
+  </div>
+</header>
+
+<div class="kpi-strip">
+  <div class="kpi"><div class="k">완료 / 전체 주문</div><div class="v" id="kDone">0 / 0</div></div>
+  <div class="kpi"><div class="k">처리량 (주문/분)</div><div class="v" id="kTput" style="color:var(--green)">0.0</div></div>
+  <div class="kpi"><div class="k">평균 가동률</div><div class="v" id="kUtil">0%</div></div>
+  <div class="kpi"><div class="k">공차 주행 (Deadhead)</div><div class="v" id="kDeadhd" style="color:var(--blue)">0.0m</div></div>
+  <div class="kpi"><div class="k">누적 대기 / 교착</div><div class="v" id="kWait" style="color:var(--warn)">0s / 0</div></div>
+  <div class="kpi"><div class="k">근접 경고 (&lt;0.65m)</div><div class="v" id="kProx" style="color:var(--green)">0</div></div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Live Warehouse Map -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">실시간 창고 관제 지도 (로봇 고유색 경로 &amp; 임무 상태)</div>
+      <div class="legend">
+        <span><i class="dot" style="background:#3b82f6"></i>입고(P)</span>
+        <span><i class="dot" style="background:#22c55e"></i>출고(D)</span>
+        <span><i class="dot" style="background:#eab308"></i>충전(C)</span>
+        <span><i class="dot" style="background:#d97706"></i>3단 랙</span>
+        <span>📦 화물 적재</span>
+      </div>
+    </div>
+    <canvas id="mapCanvas" width="860" height="602"></canvas>
+    <div class="btn-row">
+      <button onclick="sendOrder(null, null, 'normal')">+ 랜덤 주문</button>
+      <button class="urgent" onclick="sendOrder(null, null, 'urgent')">⚡ 긴급(URGENT) 주문</button>
+      <button onclick="sendOrder('P1','D1','normal')">+ P1 → D1</button>
+      <button onclick="sendOrder('P2','D2','normal')">+ P2 → D2</button>
+      <button onclick="sendOrder('P1','D2','normal')">+ P1 → D2</button>
+      <button onclick="sendOrder('P2','D1','normal')">+ P2 → D1</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Fleet Cards + Tabbed Orders / Commands / VDA 5050 -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">로봇별 실시간 임무 &amp; 예정 경로 (카드 클릭 시 VDA 5050 선택)</div>
+    </div>
+    <div class="fleet-grid" id="fleetGrid"></div>
+
+    <div class="panel-head" style="margin-top:4px;">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="t-orders">📋 주문 큐 <span id="orderBadge" style="color:var(--warn)"></span></button>
+        <button class="tab-btn" data-tab="t-logs">📡 관제 명령 로그</button>
+        <button class="tab-btn" data-tab="t-vda">🔌 VDA 5050 패킷 (<span id="vdaLbl">robot_1</span>)</button>
+      </div>
+    </div>
+
+    <div class="tab-pane active" id="t-orders">
+      <table id="orderTable">
+        <thead><tr><th>주문 ID</th><th>구간</th><th>우선순위</th><th>상태</th><th>배정 로봇</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="tab-pane" id="t-logs">
+      <div class="log-box" id="logBox"></div>
+    </div>
+
+    <div class="tab-pane" id="t-vda">
+      <div class="log-box" id="vdaBox" style="white-space:pre;color:#93c5fd;">Waiting for VDA 5050 packets...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Must match Isaac Sim amr_builder.py ROBOT_ACCENT_COLORS!
+const ROBOT_COLORS = ['#2eb8fa','#34d98c','#fac229','#f570b8','#ad8afa','#fb7185','#2dd4bf','#f97316'];
+const STATE_META = {
+  TO_PICKUP:  { label: '🔵 상차 이동', bg: 'rgba(56,189,248,0.2)',  fg: '#38bdf8' },
+  LOADING:    { label: '🔵 상차 중',   bg: 'rgba(56,189,248,0.28)', fg: '#7dd3fc' },
+  TO_DROPOFF: { label: '🟢 배달 중',   bg: 'rgba(52,211,153,0.2)',  fg: '#34d399' },
+  UNLOADING:  { label: '🟢 하차 중',   bg: 'rgba(52,211,153,0.28)', fg: '#6ee7b7' },
+  TO_CHARGER: { label: '🟡 충전 이동', bg: 'rgba(251,191,36,0.2)',  fg: '#fbbf24' },
+  CHARGING:   { label: '🟡 충전 중',   bg: 'rgba(251,191,36,0.28)', fg: '#fde047' },
+  EVACUATING: { label: '⚪ 비켜주기',  bg: 'rgba(148,163,184,0.2)', fg: '#cbd5e1' },
+  IDLE:       { label: '⚪ 대기',      bg: 'rgba(148,163,184,0.16)',fg: '#94a3b8' },
+  FAULT:      { label: '🔴 고장 정지', bg: 'rgba(248,113,113,0.24)',fg: '#f87171' },
+};
+
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+let selectedRobot = 'robot_1';
+let lastState = null;
+
+function robotIndex(id) { return Math.max(0, (parseInt(id.replace(/\D/g, ''), 10) || 1) - 1); }
+function robotColor(id) { return ROBOT_COLORS[robotIndex(id) % ROBOT_COLORS.length]; }
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+function showToast(msg, isUrgent) {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isUrgent ? ' urgent' : '');
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; }, 2800);
+  setTimeout(() => el.remove(), 3200);
+}
+
+async function sendOrder(pickup, dropoff, priority) {
+  const res = await fetch('/api/order', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({pickup, dropoff, priority})
+  });
+  if (res.ok) {
+    const d = await res.json();
+    const prefix = d.priority === 'urgent' ? '⚡ 긴급 주문 접수' : '📦 주문 접수';
+    showToast(`${prefix}: ${d.order_id} (${d.pickup} → ${d.dropoff}) — ${d.pickup}에 화물 생성됨`, d.priority === 'urgent');
+  }
+}
+
+async function toggleFault(e, robotId) {
+  e.stopPropagation();
+  await fetch('/api/fault', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({robot_id: robotId})
+  });
+}
+
+function selectRobot(rid) {
+  selectedRobot = rid;
+  document.getElementById('vdaLbl').textContent = rid;
+  if (lastState) updateUI(lastState);
+}
+
+function drawMap(state) {
+  const g = state.graph;
+  const W = canvas.width, H = canvas.height, pad = 28;
+  const sx = (W - pad * 2) / g.width, sy = (H - pad * 2) / g.height;
+  const tx = x => pad + x * sx, ty = y => H - pad - y * sy;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#334663'; ctx.lineWidth = 3;
+  ctx.strokeRect(tx(0), ty(g.height), g.width * sx, g.height * sy);
+
+  // Racks
+  for (const r of g.racks) {
+    ctx.fillStyle = 'rgba(217, 119, 6, 0.24)';
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2;
+    const rx = tx(r.cx - r.sx / 2), ry = ty(r.cy + r.sy / 2);
+    ctx.fillRect(rx, ry, r.sx * sx, r.sy * sy);
+    ctx.strokeRect(rx, ry, r.sx * sx, r.sy * sy);
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(r.name, tx(r.cx) - 26, ty(r.cy) + 4);
+  }
+
+  // Undirected edges
+  ctx.strokeStyle = '#243247'; ctx.lineWidth = 2.5;
+  for (const [u, v] of (g.edges || [])) {
+    const nu = g.nodes[u], nv = g.nodes[v];
+    ctx.beginPath(); ctx.moveTo(tx(nu.x), ty(nu.y)); ctx.lineTo(tx(nv.x), ty(nv.y)); ctx.stroke();
+  }
+
+  // Directed edges + arrows
+  for (const [u, v] of (g.directed_edges || [])) {
+    const nu = g.nodes[u], nv = g.nodes[v];
+    const x1 = tx(nu.x), y1 = ty(nu.y), x2 = tx(nv.x), y2 = ty(nv.y);
+    ctx.strokeStyle = '#2e415e'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.fillStyle = '#4f7bb8';
+    ctx.beginPath();
+    ctx.moveTo(mx + Math.cos(ang) * 5.5, my + Math.sin(ang) * 5.5);
+    ctx.lineTo(mx + Math.cos(ang + 2.5) * 5.5, my + Math.sin(ang + 2.5) * 5.5);
+    ctx.lineTo(mx + Math.cos(ang - 2.5) * 5.5, my + Math.sin(ang - 2.5) * 5.5);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Edge locks (glowing)
+  for (const lk of state.traffic.edge_locks) {
+    const nu = g.nodes[lk.u], nv = g.nodes[lk.v];
+    ctx.strokeStyle = robotColor(lk.robot);
+    ctx.lineWidth = 6; ctx.globalAlpha = 0.45;
+    ctx.beginPath(); ctx.moveTo(tx(nu.x), ty(nu.y)); ctx.lineTo(tx(nv.x), ty(nv.y)); ctx.stroke();
+    ctx.globalAlpha = 1.0;
+  }
+
+  // Per-robot parallel planned paths (matching 3D viewport!)
+  const nRob = state.robots.length;
+  state.robots.forEach((r, idx) => {
+    const seq = [];
+    if (r.active_edge_target && g.nodes[r.active_edge_target]) seq.push(g.nodes[r.active_edge_target]);
+    for (const nid of (r.path || [])) {
+      if (g.nodes[nid] && (!seq.length || seq[seq.length - 1] !== g.nodes[nid])) seq.push(g.nodes[nid]);
+    }
+    if (!seq.length) return;
+    const off = (idx - (nRob - 1) / 2) * 5.5;
+    const col = robotColor(r.id);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = r.id === selectedRobot ? 3.5 : 2.2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(tx(r.x), ty(r.y));
+    for (const n of seq) ctx.lineTo(tx(n.x) + off, ty(n.y) + off);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Goal dot in mission state color
+    const last = seq[seq.length - 1];
+    const stCol = (STATE_META[r.state] || STATE_META.IDLE).fg;
+    ctx.fillStyle = stCol;
+    ctx.beginPath(); ctx.arc(tx(last.x) + off, ty(last.y) + off, 5.5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Nodes & Live Station Waiting Cargo Visuals
+  const tCol = {pickup: '#3b82f6', dropoff: '#22c55e', charger: '#eab308', intersection: '#64748b'};
+  const stations = state.stations || {};
+  const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 220);
+
+  for (const [nid, n] of Object.entries(g.nodes)) {
+    const nx = tx(n.x), ny = ty(n.y);
+    const st = stations[nid];
+
+    // Pickup station waiting cargo ring + box count badge
+    if (st && st.type === 'pickup' && st.waiting > 0) {
+      const ringCol = st.urgent > 0 ? '#f87171' : '#38bdf8';
+      ctx.strokeStyle = ringCol;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.45 + 0.5 * pulse;
+      ctx.beginPath(); ctx.arc(nx, ny, 14 + pulse * 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1.0;
+
+      // Pill badge right beside the pickup station showing waiting cargo boxes
+      const badgeTxt = st.urgent > 0 ? `⚡📦 ×${st.waiting}` : `📦 ×${st.waiting}`;
+      ctx.fillStyle = st.urgent > 0 ? 'rgba(239,68,68,0.92)' : 'rgba(14,116,144,0.92)';
+      ctx.fillRect(nx + 12, ny - 26, 62, 18);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(badgeTxt, nx + 16, ny - 13);
+
+      // Show first waiting order target (e.g. ORD-05 → D2)
+      if (st.waiting_orders && st.waiting_orders.length > 0) {
+        const w0 = st.waiting_orders[0];
+        const more = st.waiting_orders.length > 1 ? ` +${st.waiting_orders.length - 1}` : '';
+        ctx.fillStyle = st.urgent > 0 ? '#fca5a5' : '#bae6fd';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText(`${w0.id}→${w0.dropoff}${more}`, nx + 12, ny + 22);
+      }
+    }
+
+    // Dropoff station incoming ring + delivered counter
+    if (st && st.type === 'dropoff') {
+      if (st.incoming > 0) {
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.45 + 0.5 * pulse;
+        ctx.beginPath(); ctx.arc(nx, ny, 14 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1.0;
+      }
+      if (st.delivered > 0) {
+        ctx.fillStyle = 'rgba(22,163,74,0.85)';
+        ctx.fillRect(nx - 66, ny - 24, 52, 17);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10.5px sans-serif';
+        ctx.fillText(`✓ ${st.delivered}건`, nx - 60, ny - 12);
+      }
+    }
+
+    ctx.fillStyle = tCol[n.type] || '#64748b';
+    ctx.beginPath(); ctx.arc(nx, ny, n.type === 'intersection' ? 4 : 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '10.5px monospace';
+    ctx.fillText(nid, nx + 8, ny - 7);
+  }
+
+  // Dynamic worker if active
+  if (state.dynamic_obstacle) {
+    const ox = tx(state.dynamic_obstacle.x), oy = ty(state.dynamic_obstacle.y);
+    ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5;
+    ctx.fillRect(ox - 11, oy - 11, 22, 22); ctx.strokeRect(ox - 11, oy - 11, 22, 22);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 9.5px sans-serif'; ctx.fillText('작업자', ox - 14, oy - 14);
+  }
+
+  // Robots
+  for (const r of state.robots) {
+    const rx = tx(r.x), ry = ty(r.y);
+    const rCol = r.fault ? '#ef4444' : robotColor(r.id);
+    const stCol = (STATE_META[r.state] || STATE_META.IDLE).fg;
+
+    // Outer mission state halo
+    ctx.strokeStyle = stCol; ctx.lineWidth = r.id === selectedRobot ? 4 : 2.5;
+    ctx.beginPath(); ctx.arc(rx, ry, 15.5, 0, Math.PI * 2); ctx.stroke();
+
+    // Inner robot body (identity color)
+    ctx.fillStyle = rCol;
+    ctx.beginPath(); ctx.arc(rx, ry, 11.5, 0, Math.PI * 2); ctx.fill();
+
+    // Heading arrow
+    ctx.strokeStyle = '#080c12'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + Math.cos(r.yaw) * 13, ry - Math.sin(r.yaw) * 13); ctx.stroke();
+
+    ctx.fillStyle = '#080c12'; ctx.font = 'bold 10.5px monospace';
+    ctx.fillText(r.id.replace('robot_', 'R'), rx - 6.5, ry + 3.5);
+    if (r.carrying) {
+      ctx.font = '13px sans-serif';
+      ctx.fillText('📦', rx + 10, ry - 8);
+    }
+  }
+}
+
+function updateUI(state) {
+  lastState = state;
+  const k = state.kpi;
+  const locEl = document.getElementById('pLoc');
+  if (k.localization_mode === 'amcl') {
+    const errTxt = k.avg_loc_err_cm !== null && k.avg_loc_err_cm !== undefined ? ` · 평균 오차 ${k.avg_loc_err_cm.toFixed(1)}cm` : '';
+    locEl.textContent = `Loc: AMCL (LiDAR)${errTxt}`;
+    locEl.className = 'pill green';
+  } else {
+    locEl.textContent = 'Loc: GT';
+    locEl.className = 'pill';
+  }
+  document.getElementById('pDispatch').textContent = `Dispatch: ${k.dispatch_policy}`;
+  document.getElementById('pTraffic').textContent = `Traffic: ${k.traffic_policy}`;
+  document.getElementById('pClock').textContent = `Elapsed: ${k.elapsed_sec.toFixed(1)}s`;
+
+  const activeOrders = state.orders.filter(o => o.status !== 'DONE').length;
+  document.getElementById('orderBadge').textContent = activeOrders > 0 ? `(${activeOrders})` : '';
+  document.getElementById('kDone').textContent = `${k.orders_completed} / ${k.orders_total}`;
+  document.getElementById('kTput').textContent = k.throughput_per_min.toFixed(2);
+  document.getElementById('kUtil').textContent = `${k.avg_utilization_pct.toFixed(0)}%`;
+  document.getElementById('kDeadhd').textContent = `${(k.total_deadhead_m || 0).toFixed(1)}m`;
+  document.getElementById('kWait').textContent = `${k.total_wait_sec.toFixed(0)}s / ${k.deadlock_events}`;
+  const proxEl = document.getElementById('kProx');
+  proxEl.textContent = k.proximity_warnings;
+  proxEl.style.color = k.proximity_warnings > 0 ? 'var(--red)' : 'var(--green)';
+
+  // Fleet Cards
+  document.getElementById('fleetGrid').innerHTML = state.robots.map(r => {
+    const col = robotColor(r.id);
+    const sm = STATE_META[r.state] || STATE_META.IDLE;
+    const battCol = r.battery > 50 ? '#34d399' : (r.battery > 25 ? '#fbbf24' : '#f87171');
+    const nodes = [r.node];
+    if (r.active_edge_target && r.active_edge_target !== r.node) nodes.push(r.active_edge_target);
+    for (const p of (r.path || [])) if (nodes[nodes.length - 1] !== p) nodes.push(p);
+    const routeTxt = nodes.length > 1 ? nodes.join(' → ') : `${r.node} (정지)`;
+    const cmdTxt = r.order_id
+      ? `<strong>${r.order_id}</strong> ${r.order_priority === 'urgent' ? '⚡' : ''} (${r.order_summary || ''}) ${r.carrying ? '📦' : ''}`
+      : (r.state.includes('CHARG') ? '🔋 자동 충전 복귀' : '대기 중 (배정 가능)');
+
+    return `
+      <div class="rcard ${r.fault ? 'fault' : ''} ${r.id === selectedRobot ? 'selected' : ''}"
+           style="border-left-color:${r.fault ? '#f87171' : col}" onclick="selectRobot('${r.id}')">
+        <div class="rcard-top">
+          <div class="rid"><span class="dot" style="background:${col}"></span>${r.id}</div>
+          <span class="st-badge" style="background:${sm.bg};color:${sm.fg}">${sm.label}</span>
+        </div>
+        <div class="batt-wrap">
+          <span>배터리</span>
+          <div class="batt-bar"><div class="batt-fill" style="width:${r.battery}%;background:${battCol}"></div></div>
+          <strong>${r.battery.toFixed(0)}%</strong>
+        </div>
+        <div class="cmd-line">${cmdTxt}</div>
+        <div class="path-chain">${routeTxt}</div>
+        <div class="rcard-foot">
+          <span>완료 ${r.completed_tasks}건 · 대기 ${r.wait_sec}s${r.loc_err_cm !== null && r.loc_err_cm !== undefined ? ` · <b style="color:${r.loc_err_cm < 15 ? '#34d399' : (r.loc_err_cm < 35 ? '#fbbf24' : '#f87171')}">AMCL ${r.loc_err_cm.toFixed(1)}cm</b>` : ''}</span>
+          <button class="danger ${r.fault ? 'active' : ''}" onclick="toggleFault(event,'${r.id}')">${r.fault ? '복구' : '고장'}</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Orders Table (active & URGENT orders pinned to top!)
+  const sortedOrders = [...state.orders].sort((a, b) => {
+    const aDone = a.status === 'DONE' ? 1 : 0;
+    const bDone = b.status === 'DONE' ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+    const aUrg = a.priority === 'urgent' ? 0 : 1;
+    const bUrg = b.priority === 'urgent' ? 0 : 1;
+    return aUrg - bUrg;
+  });
+  document.querySelector('#orderTable tbody').innerHTML = sortedOrders.slice(0, 12).map(o => {
+    const isUrg = o.priority === 'urgent';
+    const rowStyle = isUrg && o.status !== 'DONE' ? 'background:rgba(248,113,113,0.12);' : '';
+    const stColor = o.status === 'DONE' ? '#34d399' : (o.status === 'PENDING' ? '#fbbf24' : '#38bdf8');
+    return `<tr style="${rowStyle}">
+      <td><code>${o.id}</code></td>
+      <td>${o.pickup} → ${o.dropoff}</td>
+      <td>${isUrg ? '<span style="color:#f87171;font-weight:800">⚡ URGENT</span>' : '<span style="color:var(--muted)">normal</span>'}</td>
+      <td style="color:${stColor};font-weight:700">${o.status}</td>
+      <td>${o.robot ? `<span class="dot" style="background:${robotColor(o.robot)}"></span>${o.robot}` : '-'}</td>
+    </tr>`;
+  }).join('');
+
+  // Logs
+  document.getElementById('logBox').innerHTML = [...state.logs].reverse().join('<br>');
+
+  // VDA 5050 Inspector
+  if (state.vda5050) {
+    const ord = state.vda5050.orders?.[selectedRobot];
+    const st = state.vda5050.states?.[selectedRobot];
+    document.getElementById('vdaBox').textContent = JSON.stringify({
+      topic_order: `/vda5050/${selectedRobot}/order`,
+      last_order: ord ? {
+        orderId: ord.orderId,
+        nodes: ord.nodes?.map(n => `${n.nodeId}[${n.released ? 'Base' : 'Horizon'}]`),
+        finalAction: ord.nodes?.[ord.nodes.length - 1]?.actions?.[0]?.actionType || null
+      } : null,
+      topic_state: `/vda5050/${selectedRobot}/state`,
+      state: st || null
+    }, null, 2);
+  }
+
+  drawMap(state);
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/api/state');
+    if (res.ok) {
+      document.getElementById('liveDot').style.background = '#34d399';
+      updateUI(await res.json());
+    }
+  } catch (_) {
+    document.getElementById('liveDot').style.background = '#f87171';
+  }
+}
+setInterval(poll, 200);
+poll();
+</script>
+</body>
+</html>

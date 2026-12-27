@@ -1,0 +1,19 @@
+{
+  "elapsed_sec": 91.03,
+  "dispatch_policy": "hungarian",
+  "traffic_policy": "zone_lock",
+  "num_robots": 5,
+  "orders_total": 20,
+  "orders_completed": 20,
+  "orders_pending": 0,
+  "throughput_per_min": 13.18,
+  "avg_order_cycle_sec": 30.84,
+  "urgent_cycle_sec": 25.03,
+  "total_deadhead_m": 129.2,
+  "total_wait_sec": 89.8,
+  "deadlock_events": 11,
+  "wfg_cycles_resolved": 1,
+  "proximity_warnings": 0,
+  "avg_utilization_pct": 83.2,
+  "timed_out": false
+}

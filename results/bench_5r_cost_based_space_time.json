@@ -1,0 +1,16 @@
+{
+  "elapsed_sec": 90.02,
+  "dispatch_policy": "cost_based",
+  "traffic_policy": "space_time",
+  "num_robots": 5,
+  "orders_total": 10,
+  "orders_completed": 9,
+  "orders_pending": 0,
+  "throughput_per_min": 6.0,
+  "avg_order_cycle_sec": 34.64,
+  "total_wait_sec": 127.27,
+  "deadlock_events": 22,
+  "proximity_warnings": 0,
+  "avg_utilization_pct": 79.3,
+  "timed_out": true
+}

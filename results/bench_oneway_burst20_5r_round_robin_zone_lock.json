@@ -1,0 +1,19 @@
+{
+  "elapsed_sec": 79.83,
+  "dispatch_policy": "round_robin",
+  "traffic_policy": "zone_lock",
+  "num_robots": 5,
+  "orders_total": 20,
+  "orders_completed": 20,
+  "orders_pending": 0,
+  "throughput_per_min": 15.03,
+  "avg_order_cycle_sec": 27.07,
+  "urgent_cycle_sec": 23.83,
+  "total_deadhead_m": 158.3,
+  "total_wait_sec": 121.13,
+  "deadlock_events": 29,
+  "wfg_cycles_resolved": 0,
+  "proximity_warnings": 0,
+  "avg_utilization_pct": 80.8,
+  "timed_out": false
+}

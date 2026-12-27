@@ -1,0 +1,112 @@
+# =============================================================================
+# 물류센터 레이아웃 & Waypoint Graph 설정 (2D Sim / Isaac Sim / FMS 공용)
+# =============================================================================
+# 크기: 20m (x: 0..20) x 14m (y: 0..14)
+# 구조:
+#   - 서쪽 (x=2): 입고존(Inbound/Pickup) P1, P2 + 충전존(Charger) C1, C2, C3
+#   - 중앙 (x=6..14): 선반 랙 3열 (좁은 양방향 통로 2개 + 상/하 횡단 통로 → 교착 발생 실험에 최적!)
+#   - 동쪽 (x=18): 출고존(Outbound/Dropoff) D1, D2
+# =============================================================================
+
+warehouse:
+  width: 20.0
+  height: 14.0
+  # 정적 선반 랙 장애물 [name, cx, cy, sx, sy, sz]
+  racks:
+    - {name: "Rack_Top_1",  cx: 8.0,  cy: 9.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+    - {name: "Rack_Top_2",  cx: 12.0, cy: 9.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+    - {name: "Rack_Bot_1",  cx: 8.0,  cy: 4.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+    - {name: "Rack_Bot_2",  cx: 12.0, cy: 4.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+
+# 기본 스폰 위치 (최대 8대 지원; --robots N 으로 앞에서 N대 사용)
+spawns:
+  - {id: "robot_1", node: "C1"}
+  - {id: "robot_2", node: "C2"}
+  - {id: "robot_3", node: "C3"}
+  - {id: "robot_4", node: "W_TOP"}
+  - {id: "robot_5", node: "W_BOT"}
+  - {id: "robot_6", node: "E_TOP"}
+  - {id: "robot_7", node: "E_BOT"}
+  - {id: "robot_8", node: "M_MID"}
+
+# Waypoint Graph 노드 (type: charger | pickup | dropoff | rack | intersection)
+nodes:
+  # 충전소 (서쪽 하단/상단)
+  C1:    {x: 1.8,  y: 2.0,  type: "charger"}
+  C2:    {x: 1.8,  y: 7.0,  type: "charger"}
+  C3:    {x: 1.8,  y: 12.0, type: "charger"}
+
+  # 입고존 (Pickup)
+  P1:    {x: 4.2,  y: 9.5,  type: "pickup"}
+  P2:    {x: 4.2,  y: 4.5,  type: "pickup"}
+
+  # 서쪽 메인 교차로
+  W_TOP: {x: 5.5,  y: 12.0, type: "intersection"}
+  W_MID: {x: 5.5,  y: 7.0,  type: "intersection"}
+  W_BOT: {x: 5.5,  y: 2.0,  type: "intersection"}
+
+  # 중앙 좁은 통로 교차로 (양방 통행 시 교착상태 핵심 테스트 구간!)
+  M_TOP: {x: 10.0, y: 12.0, type: "intersection"}
+  M_MID: {x: 10.0, y: 7.0,  type: "intersection"}
+  M_BOT: {x: 10.0, y: 2.0,  type: "intersection"}
+
+  # 동쪽 메인 교차로
+  E_TOP: {x: 14.5, y: 12.0, type: "intersection"}
+  E_MID: {x: 14.5, y: 7.0,  type: "intersection"}
+  E_BOT: {x: 14.5, y: 2.0,  type: "intersection"}
+
+  # 출고존 (Dropoff)
+  D1:    {x: 17.8, y: 9.5,  type: "dropoff"}
+  D2:    {x: 17.8, y: 4.5,  type: "dropoff"}
+
+# 무방향(양방향) 통로 엣지 [u, v]
+edges:
+  # 충전소 연결
+  - [C1, W_BOT]
+  - [C2, W_MID]
+  - [C3, W_TOP]
+
+  # 입고존 연결
+  - [P1, W_TOP]
+  - [P1, W_MID]
+  - [P2, W_MID]
+  - [P2, W_BOT]
+
+  # 서쪽 세로 통로
+  - [W_TOP, W_MID]
+  - [W_MID, W_BOT]
+
+  # 상/중/하 가로 통로 (서 <-> 중 <-> 동)
+  - [W_TOP, M_TOP]
+  - [M_TOP, E_TOP]
+  - [W_MID, M_MID]
+  - [M_MID, E_MID]
+  - [W_BOT, M_BOT]
+  - [M_BOT, E_BOT]
+
+  # 중앙 좁은 세로 통로
+  - [M_TOP, M_MID]
+  - [M_MID, M_BOT]
+
+  # 동쪽 세로 통로
+  - [E_TOP, E_MID]
+  - [E_MID, E_BOT]
+
+  # 출고존 연결
+  - [E_TOP, D1]
+  - [E_MID, D1]
+  - [E_MID, D2]
+  - [E_BOT, D2]
+
+# 벤치마크용 고정 주문 시나리오 (정책 비교 시 공정한 동일 조건 제공)
+benchmark_orders:
+  - {id: "ORD-01", pickup: "P1", dropoff: "D1", release_sec: 1.0}
+  - {id: "ORD-02", pickup: "P2", dropoff: "D2", release_sec: 1.5}
+  - {id: "ORD-03", pickup: "P1", dropoff: "D2", release_sec: 2.0}
+  - {id: "ORD-04", pickup: "D1", dropoff: "P2", release_sec: 3.0}
+  - {id: "ORD-05", pickup: "D2", dropoff: "P1", release_sec: 4.0}
+  - {id: "ORD-06", pickup: "P2", dropoff: "D1", release_sec: 8.0}
+  - {id: "ORD-07", pickup: "P1", dropoff: "D2", release_sec: 10.0}
+  - {id: "ORD-08", pickup: "D1", dropoff: "P1", release_sec: 14.0}
+  - {id: "ORD-09", pickup: "D2", dropoff: "P2", release_sec: 16.0}
+  - {id: "ORD-10", pickup: "P1", dropoff: "D1", release_sec: 20.0}

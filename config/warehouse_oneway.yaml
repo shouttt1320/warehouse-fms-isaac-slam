@@ -1,0 +1,134 @@
+# =============================================================================
+# 일방통행(One-Way Directed Graph) 물류센터 레이아웃
+# =============================================================================
+# 실제 아마존/쿠팡 물류센터처럼 통로와 입·출고존을 일방통행 순환 구조로 설계하여
+# 좁은 통로에서의 정면 교착(Head-on Deadlock) 자체를 구조적으로 제거합니다!
+#
+# 순환 흐름:
+#   - 상단 가로 통로: 동쪽 일방 (W_TOP -> M_TOP -> E_TOP)
+#   - 중앙 가로 통로: 서쪽 일방 (E_MID -> M_MID -> W_MID)
+#   - 하단 가로 통로: 동쪽 일방 (W_BOT -> M_BOT -> E_BOT)
+#   - 입고존(P1/P2) & 출고존(D1/D2): 드라이브스루 일방 통과!
+# =============================================================================
+
+warehouse:
+  width: 20.0
+  height: 14.0
+  racks:
+    - {name: "Rack_Top_1",  cx: 8.0,  cy: 9.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+    - {name: "Rack_Top_2",  cx: 12.0, cy: 9.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+    - {name: "Rack_Bot_1",  cx: 8.0,  cy: 4.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+    - {name: "Rack_Bot_2",  cx: 12.0, cy: 4.5,  sx: 2.2, sy: 2.0, sz: 1.6}
+
+spawns:
+  - {id: "robot_1", node: "C1"}
+  - {id: "robot_2", node: "C2"}
+  - {id: "robot_3", node: "C3"}
+  - {id: "robot_4", node: "W_TOP"}
+  - {id: "robot_5", node: "W_BOT"}
+  - {id: "robot_6", node: "E_TOP"}
+  - {id: "robot_7", node: "E_BOT"}
+  - {id: "robot_8", node: "M_MID"}
+
+nodes:
+  C1:    {x: 1.8,  y: 2.0,  type: "charger"}
+  C2:    {x: 1.8,  y: 7.0,  type: "charger"}
+  C3:    {x: 1.8,  y: 12.0, type: "charger"}
+
+  P1:    {x: 4.2,  y: 9.5,  type: "pickup"}
+  P2:    {x: 4.2,  y: 4.5,  type: "pickup"}
+
+  W_TOP: {x: 5.5,  y: 12.0, type: "intersection"}
+  W_MID: {x: 5.5,  y: 7.0,  type: "intersection"}
+  W_BOT: {x: 5.5,  y: 2.0,  type: "intersection"}
+
+  M_TOP: {x: 10.0, y: 12.0, type: "intersection"}
+  M_MID: {x: 10.0, y: 7.0,  type: "intersection"}
+  M_BOT: {x: 10.0, y: 2.0,  type: "intersection"}
+
+  E_TOP: {x: 14.5, y: 12.0, type: "intersection"}
+  E_MID: {x: 14.5, y: 7.0,  type: "intersection"}
+  E_BOT: {x: 14.5, y: 2.0,  type: "intersection"}
+
+  D1:    {x: 17.8, y: 9.5,  type: "dropoff"}
+  D2:    {x: 17.8, y: 4.5,  type: "dropoff"}
+
+# 충전소 지선만 양방 (1대 전용 주차 베이)
+edges:
+  - [C1, W_BOT]
+  - [C2, W_MID]
+  - [C3, W_TOP]
+
+# 메인 물류 통로 & 입·출고존: 전부 일방통행(Directed)!
+directed_edges:
+  # 서쪽 분배 통로 (중앙에서 상/하로 분기)
+  - [W_MID, W_TOP]
+  - [W_MID, W_BOT]
+
+  # 입고존 드라이브스루 (W_MID -> P1 -> W_TOP, W_MID -> P2 -> W_BOT)
+  - [W_MID, P1]
+  - [P1, W_TOP]
+  - [W_MID, P2]
+  - [P2, W_BOT]
+
+  # 상단·하단 가로 통로: 동쪽 일방 (→)
+  - [W_TOP, M_TOP]
+  - [M_TOP, E_TOP]
+  - [W_BOT, M_BOT]
+  - [M_BOT, E_BOT]
+
+  # 중앙 가로 통로: 서쪽 일방 (←)
+  - [E_MID, M_MID]
+  - [M_MID, W_MID]
+
+  # 중앙·동쪽 세로 합류 통로 (상/하 -> 중앙 서쪽 귀환선으로 합류)
+  - [M_TOP, M_MID]
+  - [M_BOT, M_MID]
+  - [E_TOP, E_MID]
+  - [E_BOT, E_MID]
+
+  # 출고존 드라이브스루 (E_TOP -> D1 -> E_MID, E_BOT -> D2 -> E_MID)
+  - [E_TOP, D1]
+  - [D1, E_MID]
+  - [E_BOT, D2]
+  - [D2, E_MID]
+
+# 양방통행 맵과 완전히 동일한 10개 벤치마크 주문 (공정 비교용)
+benchmark_orders:
+  - {id: "ORD-01", pickup: "P1", dropoff: "D1", release_sec: 1.0, priority: "normal"}
+  - {id: "ORD-02", pickup: "P2", dropoff: "D2", release_sec: 1.5, priority: "normal"}
+  - {id: "ORD-03", pickup: "P1", dropoff: "D2", release_sec: 2.0, priority: "urgent"}
+  - {id: "ORD-04", pickup: "D1", dropoff: "P2", release_sec: 3.0, priority: "normal"}
+  - {id: "ORD-05", pickup: "D2", dropoff: "P1", release_sec: 4.0, priority: "urgent"}
+  - {id: "ORD-06", pickup: "P2", dropoff: "D1", release_sec: 8.0, priority: "normal"}
+  - {id: "ORD-07", pickup: "P1", dropoff: "D2", release_sec: 10.0, priority: "normal"}
+  - {id: "ORD-08", pickup: "D1", dropoff: "P1", release_sec: 14.0, priority: "urgent"}
+  - {id: "ORD-09", pickup: "D2", dropoff: "P2", release_sec: 16.0, priority: "normal"}
+  - {id: "ORD-10", pickup: "P1", dropoff: "D1", release_sec: 20.0, priority: "normal"}
+
+# Stage 2 MRTA 비교용 20개 주문 Batch Burst 시나리오 (동시에 5개씩 폭주 + 급행 혼합!)
+burst20_orders:
+  # Wave 1 (t=1s): 5개 동시 투입
+  - {id: "B-01", pickup: "D2", dropoff: "P1", release_sec: 1.0, priority: "normal"}
+  - {id: "B-02", pickup: "P1", dropoff: "D2", release_sec: 1.0, priority: "normal"}
+  - {id: "B-03", pickup: "D1", dropoff: "P2", release_sec: 1.0, priority: "urgent"}
+  - {id: "B-04", pickup: "P2", dropoff: "D1", release_sec: 1.0, priority: "normal"}
+  - {id: "B-05", pickup: "P1", dropoff: "D1", release_sec: 1.0, priority: "urgent"}
+  # Wave 2 (t=12s): 5개 동시 투입
+  - {id: "B-06", pickup: "D1", dropoff: "P1", release_sec: 12.0, priority: "normal"}
+  - {id: "B-07", pickup: "P2", dropoff: "D2", release_sec: 12.0, priority: "urgent"}
+  - {id: "B-08", pickup: "D2", dropoff: "P2", release_sec: 12.0, priority: "normal"}
+  - {id: "B-09", pickup: "P1", dropoff: "D2", release_sec: 12.0, priority: "normal"}
+  - {id: "B-10", pickup: "D1", dropoff: "P2", release_sec: 12.0, priority: "urgent"}
+  # Wave 3 (t=24s): 5개 동시 투입
+  - {id: "B-11", pickup: "P2", dropoff: "D1", release_sec: 24.0, priority: "normal"}
+  - {id: "B-12", pickup: "D2", dropoff: "P1", release_sec: 24.0, priority: "urgent"}
+  - {id: "B-13", pickup: "P1", dropoff: "D1", release_sec: 24.0, priority: "normal"}
+  - {id: "B-14", pickup: "D1", dropoff: "P2", release_sec: 24.0, priority: "normal"}
+  - {id: "B-15", pickup: "P2", dropoff: "D2", release_sec: 24.0, priority: "urgent"}
+  # Wave 4 (t=36s): 5개 동시 투입
+  - {id: "B-16", pickup: "D2", dropoff: "P2", release_sec: 36.0, priority: "normal"}
+  - {id: "B-17", pickup: "P1", dropoff: "D2", release_sec: 36.0, priority: "urgent"}
+  - {id: "B-18", pickup: "D1", dropoff: "P1", release_sec: 36.0, priority: "normal"}
+  - {id: "B-19", pickup: "P2", dropoff: "D1", release_sec: 36.0, priority: "normal"}
+  - {id: "B-20", pickup: "D2", dropoff: "P1", release_sec: 36.0, priority: "urgent"}

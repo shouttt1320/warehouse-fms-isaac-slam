@@ -1,0 +1,15 @@
+# Python & OS
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+
+# Raw duplicate captures (web-optimized copies live in docs/images/)
+screenshot/
+
+# Personal study & interview prep notes (keep public portfolio in docs/index.html clean)
+docs/fms_study_guide.html
+docs/vda5050_guide.html
+docs/FMS_STUDY_GUIDE.md
+docs/PORTFOLIO_SUMMARY.md
+docs/CAREER_HIGHLIGHTS.md

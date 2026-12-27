@@ -1,0 +1,20 @@
+{
+  "elapsed_sec": 60.03,
+  "dispatch_policy": "nearest",
+  "traffic_policy": "cbs",
+  "num_robots": 5,
+  "orders_total": 10,
+  "orders_completed": 6,
+  "orders_pending": 0,
+  "throughput_per_min": 6.0,
+  "avg_order_cycle_sec": 36.93,
+  "urgent_cycle_sec": 0.0,
+  "total_deadhead_m": 93.4,
+  "total_wait_sec": 111.0,
+  "avg_plan_ms": 2.71,
+  "deadlock_events": 31,
+  "wfg_cycles_resolved": 13,
+  "proximity_warnings": 0,
+  "avg_utilization_pct": 96.2,
+  "timed_out": true
+}

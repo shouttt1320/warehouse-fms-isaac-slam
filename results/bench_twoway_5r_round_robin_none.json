@@ -1,0 +1,17 @@
+{
+  "elapsed_sec": 40.02,
+  "dispatch_policy": "round_robin",
+  "traffic_policy": "none",
+  "num_robots": 5,
+  "orders_total": 10,
+  "orders_completed": 0,
+  "orders_pending": 5,
+  "throughput_per_min": 0.0,
+  "avg_order_cycle_sec": 0.0,
+  "total_wait_sec": 0.0,
+  "deadlock_events": 0,
+  "wfg_cycles_resolved": 0,
+  "proximity_warnings": 64,
+  "avg_utilization_pct": 94.3,
+  "timed_out": true
+}
