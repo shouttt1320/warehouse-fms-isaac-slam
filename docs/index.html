@@ -1,769 +1,999 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="light">
+<html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Robotics Portfolio — SLAM &amp; Multi-Robot Warehouse FMS</title>
-<style>
-  :root {
-    --bg: #0b1018;
-    --sidebar: #0f1622;
-    --panel: #131b29;
-    --card: #182234;
-    --border: #25344b;
-    --text: #e8eef6;
-    --muted: #93a6c2;
-    --blue: #38bdf8;
-    --green: #34d399;
-    --warn: #fbbf24;
-    --red: #f87171;
-    --purple: #a78bfa;
-    --code-bg: #0a0f17;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  }
-  [data-theme="light"] {
-    --bg: #f5f7fb;
-    --sidebar: #ffffff;
-    --panel: #ffffff;
-    --card: #f8fafc;
-    --border: #dce3ee;
-    --text: #111827;
-    --muted: #526075;
-    --blue: #0284c7;
-    --green: #059669;
-    --warn: #d97706;
-    --red: #dc2626;
-    --purple: #7c3aed;
-    --code-bg: #eef2f8;
-    --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
-  }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>자율주행 로봇 SLAM &amp; 다중 로봇 물류 관제(FMS) — 서장우 포트폴리오</title>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css') screen;
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css') print;
 
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
-    line-height: 1.68;
-    display: flex;
-    min-height: 100vh;
-  }
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --surface-tint: #eff6ff;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --ink-muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #dbeafe;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --danger: #dc2626;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
 
-  /* Sidebar */
-  aside {
-    width: 256px;
-    flex-shrink: 0;
-    background: var(--sidebar);
-    border-right: 1px solid var(--border);
-    padding: 22px 18px;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .brand { font-weight: 800; font-size: 1.04rem; letter-spacing: -0.02em; }
-  .brand-sub { font-size: 0.77rem; color: var(--muted); margin-top: 2px; }
-  .nav-group { font-size: 0.71rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 10px 0 4px 8px; }
-  nav { display: flex; flex-direction: column; gap: 3px; }
-  nav a {
-    color: var(--muted); text-decoration: none; font-size: 0.85rem; font-weight: 600;
-    padding: 6px 10px; border-radius: 8px; transition: 0.15s;
-  }
-  nav a:hover { background: rgba(56, 189, 248, 0.12); color: var(--blue); }
-  .nav-sep { border-top: 1px solid var(--border); margin: 8px 0; }
-  .theme-btn {
-    margin-top: auto; background: var(--card); color: var(--text);
-    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
-    font-size: 0.82rem; font-weight: 700; cursor: pointer;
-  }
-  .theme-btn:hover { border-color: var(--blue); color: var(--blue); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.72;
+      color: var(--ink-secondary);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { color: var(--accent-hover); }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
 
-  /* Main */
-  main {
-    flex: 1;
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 32px 36px 84px;
-    width: 100%;
-  }
-  @media (max-width: 920px) {
-    body { flex-direction: column; }
-    aside { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
-    nav { flex-direction: row; flex-wrap: wrap; }
-    main { padding: 20px 16px 60px; }
-  }
+    /* Sticky Top Navigation */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .top-nav-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .nav-brand {
+      font-weight: 800;
+      font-size: 14.5px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .nav-pill {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-pill:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+    .nav-pill.active {
+      background: var(--surface-tint);
+      border-color: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-print {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-print:hover {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
 
-  /* Hero */
-  .hero {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-    padding: 28px 30px; box-shadow: var(--shadow); margin-bottom: 24px;
-  }
-  .eyebrow {
-    display: inline-block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em;
-    text-transform: uppercase; color: var(--blue); background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.35); padding: 3px 10px; border-radius: 999px; margin-bottom: 10px;
-  }
-  h1 { margin: 0 0 10px; font-size: 1.76rem; line-height: 1.32; letter-spacing: -0.02em; }
-  .lead { color: var(--muted); font-size: 0.96rem; margin: 0 0 18px; }
-  .stack { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 22px; }
-  .tag {
-    font-size: 0.76rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-    background: var(--card); border: 1px solid var(--border); color: var(--text);
-  }
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  @media (max-width: 760px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-  .kpi .val { font-size: 1.46rem; font-weight: 800; line-height: 1.2; }
-  .kpi .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    /* Main Sheet */
+    .page-wrap {
+      max-width: 980px;
+      margin: 28px auto 56px;
+      padding: 0 16px;
+    }
+    .sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 44px 48px 52px;
+    }
 
-  /* Sections */
-  section {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-    padding: 26px 28px; margin-bottom: 24px; box-shadow: var(--shadow);
-  }
-  .phase-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .phase-pill {
-    font-size: 0.74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
-    background: rgba(56, 189, 248, 0.16); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.4);
-  }
-  .phase-pill.green { background: rgba(52, 211, 153, 0.16); color: var(--green); border-color: rgba(52, 211, 153, 0.4); }
-  .phase-pill.purple { background: rgba(167, 139, 250, 0.16); color: var(--purple); border-color: rgba(167, 139, 250, 0.4); }
-  .phase-pill.warn { background: rgba(251, 191, 36, 0.16); color: var(--warn); border-color: rgba(251, 191, 36, 0.4); }
+    /* Detail Hero */
+    .detail-hero {
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-breadcrumb {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+    .detail-title {
+      margin: 0 0 12px;
+      font-size: 27px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.025em;
+      line-height: 1.28;
+      word-break: keep-all;
+    }
+    .hero-lead {
+      margin: 0 0 16px;
+      font-size: 15.2px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+      word-break: keep-all;
+    }
+    .skill-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--ink-secondary);
+    }
+    .chip.primary {
+      background: var(--surface-tint);
+      border-color: #bfdbfe;
+      color: var(--accent);
+    }
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 24px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px dashed var(--border);
+      font-size: 13.8px;
+    }
+    .info-item { display: flex; gap: 10px; align-items: baseline; }
+    .info-label { color: var(--ink-muted); font-weight: 600; min-width: 68px; flex-shrink: 0; }
+    .info-value { color: var(--ink); word-break: keep-all; }
 
-  h2 { margin: 0; font-size: 1.28rem; letter-spacing: -0.015em; }
-  h3 { margin: 20px 0 8px; font-size: 1.02rem; color: var(--blue); }
-  p { margin: 0 0 12px; }
-  code {
-    background: var(--code-bg); padding: 2px 6px; border-radius: 5px;
-    font-family: "JetBrains Mono", Consolas, monospace; font-size: 0.84em; color: var(--blue);
-  }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .cta-solid, .cta-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      transition: all 0.15s ease;
+    }
+    .cta-solid {
+      background: var(--accent);
+      color: #fff;
+      padding: 9px 16px;
+      font-weight: 700;
+      border: 1px solid var(--accent);
+    }
+    .cta-solid:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+    .cta-outline {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      padding: 9px 14px;
+      font-weight: 600;
+    }
+    .cta-outline:hover { border-color: var(--accent); background: var(--surface-tint); color: var(--accent); }
 
-  /* Goal -> Build -> Result Strip */
-  .gbr-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 18px;
-  }
-  @media (max-width: 780px) { .gbr-grid { grid-template-columns: 1fr; } }
-  .gbr-box {
-    background: var(--card); border: 1px solid var(--border); border-radius: 11px;
-    padding: 13px 15px; border-top: 3px solid var(--blue);
-  }
-  .gbr-box.build { border-top-color: var(--purple); }
-  .gbr-box.result { border-top-color: var(--green); }
-  .gbr-title { font-size: 0.78rem; font-weight: 800; color: var(--muted); text-transform: uppercase; margin-bottom: 5px; }
-  .gbr-box p { margin: 0; font-size: 0.88rem; }
+    /* 4-Card KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 22px 0 24px;
+    }
+    .kpi-card {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+    .kpi-card.accent { background: var(--surface-tint); border-color: #bfdbfe; }
+    .kpi-card.success { background: var(--success-soft); border-color: #a7f3d0; }
+    .kpi-value {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .kpi-card.accent .kpi-value { color: var(--accent); }
+    .kpi-card.success .kpi-value { color: var(--success); }
+    .kpi-label { font-size: 12.8px; font-weight: 700; color: var(--ink-secondary); margin-top: 5px; }
+    .kpi-sub { font-size: 11.8px; color: var(--ink-muted); margin-top: 3px; line-height: 1.45; word-break: keep-all; }
 
-  .callout {
-    background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--blue);
-    border-radius: 10px; padding: 13px 16px; margin: 14px 0; font-size: 0.9rem;
-  }
-  .callout.green { border-left-color: var(--green); }
-  .callout.warn { border-left-color: var(--warn); }
+    /* Media Grids & Figure Cards */
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 16px 0;
+    }
+    .figure-card {
+      margin: 14px 0 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--surface-subtle);
+    }
+    .demo-grid .figure-card { margin: 0; }
+    .figure-card img, .figure-card video {
+      width: 100%;
+      height: auto;
+      max-height: 460px;
+      object-fit: contain;
+      background: #0f172a;
+      display: block;
+    }
+    .demo-grid .figure-card img,
+    .demo-grid .figure-card video {
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+    }
+    .figure-card img { cursor: zoom-in; }
+    .figure-card.light-bg img { background: #f8fafc; }
+    .figure-card figcaption {
+      padding: 9px 13px;
+      font-size: 12.8px;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--border);
+      text-align: center;
+      word-break: keep-all;
+    }
+    .figure-card figcaption strong { color: var(--ink); }
 
-  /* Next phase transition */
-  .transition-arrow {
-    background: rgba(56, 189, 248, 0.08); border: 1px dashed rgba(56, 189, 248, 0.45);
-    border-radius: 10px; padding: 11px 15px; margin-top: 16px; font-size: 0.88rem;
-  }
+    /* Sections */
+    .detail-section { margin-top: 36px; }
+    .detail-section h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--ink);
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--ink);
+    }
+    .detail-section strong { color: var(--ink); }
 
-  /* Diagrams & Media */
-  .svg-wrap {
-    background: var(--code-bg); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px; overflow-x: auto; margin: 14px 0;
-  }
-  .media-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 14px 0;
-  }
-  @media (max-width: 780px) { .media-grid { grid-template-columns: 1fr; } }
-  .media-card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-    padding: 10px; display: flex; flex-direction: column; gap: 8px;
-  }
-  .media-card.full { grid-column: 1 / -1; }
-  .media-img {
-    width: 100%; border-radius: 8px; border: 1px solid var(--border);
-    cursor: zoom-in; display: block; background: #070b11;
-  }
-  .media-video {
-    width: 100%; border-radius: 8px; border: 1px solid var(--border);
-    background: #000; max-height: 460px; display: block;
-  }
-  .caption { font-size: 0.8rem; color: var(--muted); text-align: center; padding: 0 4px 2px; }
+    /* Architecture SVG */
+    .arch-diagram {
+      margin: 14px 0 18px;
+      padding: 16px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+    }
+    .arch-diagram svg { width: 100%; height: auto; display: block; }
 
-  /* Placeholder slot for optional user screenshot */
-  .capture-slot {
-    border: 2px dashed rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.06);
-    border-radius: 10px; padding: 24px 16px; text-align: center; color: var(--warn);
-    font-size: 0.85rem; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 180px;
-  }
+    /* Summary stacked (Phase 2 takeaways) & 3-col */
+    .summary-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .summary-card.highlight {
+      background: var(--surface-tint);
+      border-color: #bfdbfe;
+      border-left: 4px solid var(--accent);
+      padding: 14px 18px;
+      font-size: 13.6px;
+      line-height: 1.65;
+    }
+    .summary-card.highlight strong.takeaway-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 6px;
+      letter-spacing: -0.015em;
+    }
+    .summary-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .summary-card {
+      padding: 13px 15px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13.2px;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+    .summary-card > strong:first-child { display: block; color: var(--accent); margin-bottom: 5px; }
+    .summary-card strong { color: var(--ink); }
 
-  /* Tables & Bars */
-  .table-wrap { overflow-x: auto; margin: 12px 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-  th, td { border-bottom: 1px solid var(--border); padding: 9px 11px; text-align: left; }
-  th { color: var(--muted); font-weight: 700; background: var(--card); }
-  tr.hi { background: rgba(56, 189, 248, 0.09); }
-  .good { color: var(--green); font-weight: 800; }
-  .accent { color: var(--blue); font-weight: 800; }
-  .warn-t { color: var(--warn); font-weight: 800; }
+    /* Step Stack */
+    .step-stack { display: grid; gap: 18px; margin-top: 14px; }
+    .step-card {
+      padding: 20px 22px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+    .step-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: var(--surface-tint);
+      border: 1px solid #bfdbfe;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .step-badge.success { background: var(--success-soft); border-color: #a7f3d0; color: var(--success); }
+    .step-head h3 { margin: 0; font-size: 16.5px; font-weight: 800; color: var(--ink); }
+    .step-bullets {
+      margin: 10px 0 0;
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.68;
+      color: var(--ink-secondary);
+      word-break: keep-all;
+    }
+    .step-bullets li { margin-bottom: 5px; }
 
-  .bars { display: flex; flex-direction: column; gap: 9px; margin: 12px 0 16px; }
-  .bar-row { display: grid; grid-template-columns: 185px 1fr 105px; align-items: center; gap: 10px; font-size: 0.83rem; }
-  @media (max-width: 640px) { .bar-row { grid-template-columns: 125px 1fr 82px; } }
-  .bar-track { height: 13px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 999px; }
+    /* Glossary Box inside Step */
+    .glossary-box {
+      margin-top: 14px;
+      padding: 13px 16px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13.3px;
+      line-height: 1.62;
+    }
+    .glossary-title { font-weight: 800; color: var(--ink); margin-bottom: 8px; font-size: 13.6px; }
+    .glossary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+    .glossary-grid p { margin: 0 0 5px; word-break: keep-all; }
+    .glossary-grid p:last-child { margin-bottom: 0; }
 
-  /* Case Card */
-  .case-card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px 18px; margin: 14px 0;
-  }
-  .badge {
-    display: inline-block; font-size: 0.72rem; font-weight: 800; padding: 2px 8px;
-    border-radius: 6px; margin-right: 6px;
-  }
-  .badge.prob { background: rgba(248, 113, 113, 0.18); color: var(--red); }
-  .badge.fix { background: rgba(52, 211, 153, 0.18); color: var(--green); }
+    /* Data Table */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 6px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      background: var(--surface);
+    }
+    table.data-table th {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      word-break: keep-all;
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.highlight td { background: var(--surface-tint); color: var(--ink); }
+    .var-changed {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-weight: 800;
+      font-size: 12.6px;
+      white-space: nowrap;
+    }
+    .var-fixed { color: var(--ink-muted); font-size: 12.8px; }
+    .good { color: var(--success); font-weight: 800; }
+    .accent-t { color: var(--accent); font-weight: 800; }
 
-  /* Resume & Q&A */
-  .resume-box { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; font-size: 0.88rem; }
-  .resume-box ul { margin: 8px 0 0; padding-left: 20px; }
-  .resume-box li { margin-bottom: 7px; }
-  .copy-btn {
-    background: rgba(56, 189, 248, 0.16); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.45);
-    border-radius: 8px; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
-  }
-  .copy-btn:hover { background: rgba(56, 189, 248, 0.28); }
-  details { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
-  summary { font-weight: 700; cursor: pointer; font-size: 0.93rem; }
-  details p { margin-top: 10px; margin-bottom: 0; color: var(--muted); font-size: 0.9rem; }
+    .visual-note {
+      margin: 8px 0 0;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      word-break: keep-all;
+    }
 
-  /* Lightbox */
-  .lightbox {
-    display: none; position: fixed; inset: 0; background: rgba(5, 8, 14, 0.9);
-    z-index: 1000; justify-content: center; align-items: center; padding: 24px; cursor: zoom-out;
-  }
-  .lightbox.open { display: flex; }
-  .lightbox img { max-width: 95%; max-height: 92vh; border-radius: 10px; border: 1px solid var(--border); }
-</style>
+    /* Archive / Next Steps Box */
+    .archive-card {
+      margin-top: 28px;
+      padding: 20px 22px;
+      border-radius: var(--radius-md);
+      background: var(--surface-tint);
+      border: 1px solid #bfdbfe;
+      border-left: 5px solid var(--accent);
+    }
+    .archive-card h3 { margin: 0 0 8px; font-size: 16.5px; font-weight: 800; color: var(--ink); }
+    .archive-card p { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--ink-secondary); word-break: keep-all; }
+    .archive-card ul { margin: 0 0 14px; padding-left: 20px; font-size: 13.8px; color: var(--ink-secondary); }
+    .archive-card li { margin-bottom: 5px; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 10px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+
+    @media (max-width: 760px) {
+      .sheet { padding: 26px 20px 34px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .demo-grid, .detail-meta-grid, .summary-grid-3, .glossary-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 10mm 12mm; }
+      body { background: #fff; font-size: 11.8px; line-height: 1.5; }
+      .top-nav, .btn-print, .lightbox { display: none !important; }
+      .page-wrap { margin: 0; padding: 0; max-width: 100%; }
+      .sheet { border: none; box-shadow: none; border-radius: 0; padding: 0; }
+    }
+  </style>
 </head>
 <body>
-
-<aside>
-  <div>
-    <div class="brand">Robotics Portfolio</div>
-    <div class="brand-sub">SLAM → Multi-Robot FMS → AMCL</div>
-    <div class="brand-sub">Updated 2026-12-27</div>
-  </div>
-  <nav>
-    <div class="nav-group">개요</div>
-    <a href="#overview">프로젝트 개요 &amp; 아키텍처</a>
-    <a href="#evolution">전체 발전 로드맵</a>
-    <div class="nav-group">단계별 구축 스토리</div>
-    <a href="#phase1">Phase 1. 단일 로봇 SLAM &amp; Nav2</a>
-    <a href="#phase2">Phase 2. 다중 로봇 FMS &amp; 벤치마크</a>
-    <a href="#phase3">Phase 3. 리얼 3D 창고 &amp; 관제실 UI</a>
-    <a href="#phase4">Phase 4. 3D SLAM + 다중 AMCL 통합</a>
-    <div class="nav-group">마무리</div>
-    <a href="#roadmap">한계점 &amp; 실무 확장</a>
+  <nav class="top-nav">
+    <div class="top-nav-inner">
+      <a class="nav-brand" href="#top">Warehouse FMS &amp; SLAM</a>
+      <div class="nav-links">
+        <a class="nav-pill active" href="#arch">아키텍처</a>
+        <a class="nav-pill" href="#phase1">Phase 1 · SLAM</a>
+        <a class="nav-pill" href="#phase2">Phase 2 · FMS</a>
+        <a class="nav-pill" href="#phase3">Phase 3 · 3D &amp; VDA</a>
+        <a class="nav-pill" href="#phase4">Phase 4 · AMCL</a>
+        <a class="nav-pill" href="#chart">성능 비교</a>
+        <button class="btn-print" onclick="window.print()">PDF 저장 / 인쇄</button>
+      </div>
+    </div>
   </nav>
-  <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">다크 모드로 전환</button>
-</aside>
 
-<main>
-  <!-- HERO -->
-  <div class="hero" id="overview">
-    <div class="eyebrow">Isaac Sim 6.2 · ROS 2 Jazzy · VDA 5050 v2.0</div>
-    <h1>단일 로봇 SLAM에서 다중 로봇 물류 관제(FMS) + AMCL 폐루프 통합까지</h1>
-    <p class="lead">
-      <strong>“단일 자율주행 로봇이 지도를 그리고 길을 찾는 원리”</strong>에서 출발해,
-      <strong>“실제 3D 물류창고에서 여러 대의 산업용 AMR이 서로 막히지 않고 협업하며, 정답 좌표 없이 RTX LiDAR + AMCL 추정 위치만으로 임무를 완수하는 시스템”</strong>까지 단계적으로 발전시킨 프로젝트 기록입니다.
-    </p>
-    <div class="stack">
-      <span class="tag">Isaac Sim 6.2 (PhysX &amp; RTX LiDAR)</span>
-      <span class="tag">ROS 2 Jazzy</span>
-      <span class="tag">SLAM Toolbox / Cartographer</span>
-      <span class="tag">Nav2 (AMCL)</span>
-      <span class="tag">Hungarian MRTA</span>
-      <span class="tag">2-Level CBS MAPF</span>
-      <span class="tag">VDA 5050 v2.0</span>
-    </div>
-    <div class="kpi-grid">
-      <div class="kpi">
-        <div class="val good">2.4x</div>
-        <div class="lbl">처리량 향상 (5.33 → 12.69/분)<br>일방통행 + Idle 대피</div>
+  <main class="page-wrap" id="top">
+    <article class="sheet">
+      <!-- HERO -->
+      <header class="detail-hero">
+        <div class="detail-breadcrumb">Robotics Portfolio / Autonomous Mobile Robot &amp; Fleet Management</div>
+        <h1 class="detail-title">자율주행 로봇 SLAM &amp; 다중 로봇 물류 관제(FMS) 시뮬레이션</h1>
+        <p class="hero-lead">
+          단일 로봇 SLAM·Nav2 주행 검증에서 출발해, Isaac Sim 6.2 3D 물류창고에서 다중 산업용 AMR이 정답 좌표(Ground Truth) 없이
+          RTX 2D LiDAR와 AMCL 자기위치 추정만으로 협업 임무를 수행하는 물류 관제 시스템(FMS)을 단계적으로 구축·검증한 개인 프로젝트입니다.
+        </p>
+
+        <div class="skill-chips">
+          <span class="chip primary">NVIDIA Isaac Sim 6.2</span>
+          <span class="chip primary">ROS 2 Jazzy</span>
+          <span class="chip primary">SLAM Toolbox · Cartographer</span>
+          <span class="chip primary">Nav2 (AMCL)</span>
+          <span class="chip">Hungarian MRTA</span>
+          <span class="chip">2-Level CBS MAPF</span>
+          <span class="chip">VDA 5050 v2.0</span>
+          <span class="chip">Python · SciPy</span>
+        </div>
+
+        <div class="detail-meta-grid">
+          <div class="info-item">
+            <span class="info-label">수행 기간</span>
+            <span class="info-value">2026.12 (개인 프로젝트)</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">핵심 목표</span>
+            <span class="info-value">단일 SLAM 검증 → 다중 AMR 관제(FMS) · AMCL 폐루프 통합</span>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <a class="cta-solid" href="#phase4">3D AMCL 폐루프 시연 보기 ↓</a>
+          <a class="cta-outline" href="https://github.com/shouttt1320/warehouse-fms-isaac-slam" target="_blank" rel="noopener">GitHub 저장소 ↗</a>
+        </div>
+      </header>
+
+      <!-- 4-Card KPI Strip -->
+      <section class="kpi-grid" aria-label="핵심 성과 요약">
+        <div class="kpi-card accent">
+          <div class="kpi-value">2.4x (12.69/분)</div>
+          <div class="kpi-label">물류 처리량 향상</div>
+          <div class="kpi-sub">일방통행 + Idle 대피 · 대기 -72%</div>
+        </div>
+        <div class="kpi-card success">
+          <div class="kpi-value">2.8 ~ 3.7 cm</div>
+          <div class="kpi-label">다중 AMCL 평균 오차</div>
+          <div class="kpi-sub">정답 좌표 제거 · RTX LiDAR 폐루프</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">-23% / -52%</div>
+          <div class="kpi-label">공차 주행(Deadhead) 절감</div>
+          <div class="kpi-sub">Hungarian 배차 / 2-Level CBS 경로</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">0건 (근접 경고)</div>
+          <div class="kpi-label">3D 물리 주행 안전성</div>
+          <div class="kpi-sub">1.15m 좁은 통로 · Smart Yield 해소</div>
+        </div>
+      </section>
+
+      <!-- Top Visual Showcase (3D Warehouse + Control Room) -->
+      <div class="demo-grid">
+        <figure class="figure-card">
+          <img src="images/isaacsim_warehouse.png" alt="Isaac Sim 6.2 3D 물류창고 및 다중 AMR 경로 시각화" />
+          <figcaption><strong>Isaac Sim 3D 창고</strong> — 3단 랙(1.15m 통로) · 일방통행 화살표 · 로봇별 3D 경로</figcaption>
+        </figure>
+        <figure class="figure-card">
+          <img src="images/webdashboard2.png" alt="실시간 웹 관제 대시보드 AMCL 오차 및 VDA 5050 JSON" />
+          <figcaption><strong>Control Room UI</strong> — AMCL 평균 오차 <span class="accent-t">3.7cm</span> · VDA 5050 <code>Base/Horizon</code> 패킷</figcaption>
+        </figure>
       </div>
-      <div class="kpi">
-        <div class="val accent">-23% / -52%</div>
-        <div class="lbl">공차 주행(Deadhead) 절감<br>Hungarian / 2-Level CBS</div>
-      </div>
-      <div class="kpi">
-        <div class="val" style="color:var(--purple)">2.8~3.7cm</div>
-        <div class="lbl">다중 로봇 AMCL 평균 오차<br>정답 좌표 제거 · 센서 폐루프</div>
-      </div>
-      <div class="kpi">
-        <div class="val good">0건</div>
-        <div class="lbl">근접 충돌 경고 (&lt;0.65m)<br>3D 물리 주행 &amp; 벤치마크</div>
-      </div>
-    </div>
+
+      <!-- SECTION 1: ARCHITECTURE -->
+      <section class="detail-section" id="arch">
+        <h2>1. 구축 전략 및 시스템 아키텍처</h2>
+
+        <div class="arch-diagram">
+          <svg viewBox="0 0 920 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sim2D 및 Isaac Sim 6.2 이중 백엔드와 ROS 2 AMCL, 중앙 FMS 아키텍처">
+            <defs>
+              <marker id="ar-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#1d4ed8" />
+              </marker>
+              <marker id="ar-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#047857" />
+              </marker>
+            </defs>
+
+            <!-- Left Column: Dual Simulators -->
+            <rect x="12" y="14" width="224" height="114" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="124" y="42" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">2D 창고 단순화 시뮬레이터</text>
+            <text x="124" y="65" text-anchor="middle" font-size="11.5" font-weight="500" fill="#334155">직접 구현한 경량 ROS 2 테스트 환경</text>
+            <text x="124" y="86" text-anchor="middle" font-size="11.2" font-weight="600" fill="#1d4ed8">1~8대 · AMR 배차·교통정리 검증</text>
+            <text x="124" y="108" text-anchor="middle" font-size="10.8" fill="#64748b">알고리즘 정량 벤치마크 (sim2d_node)</text>
+
+            <rect x="12" y="148" width="224" height="116" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6" />
+            <text x="124" y="176" text-anchor="middle" font-size="13.5" font-weight="800" fill="#065f46">Isaac Sim 6.2 (PhysX 3D)</text>
+            <text x="124" y="199" text-anchor="middle" font-size="11.8" font-weight="500" fill="#334155">Industrial Lift AMR · 좁은 통로</text>
+            <text x="124" y="220" text-anchor="middle" font-size="11.2" font-weight="600" fill="#047857">360° RTX LiDAR · 노이즈 휠 Odom</text>
+            <text x="124" y="242" text-anchor="middle" font-size="10.8" fill="#64748b">동적 화물 · 일방통행 화살표 · 3D 경로</text>
+
+            <!-- Middle Column: ROS 2 + AMCL -->
+            <rect x="278" y="26" width="194" height="226" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+            <rect x="278" y="26" width="194" height="34" rx="12" fill="#0f172a" />
+            <text x="375" y="48" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">ROS 2 Jazzy + AMCL</text>
+
+            <text x="375" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">/robot_i/scan (10Hz LiDAR)</text>
+            <text x="375" y="105" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">/robot_i/odom (60Hz Noisy)</text>
+            <rect x="294" y="117" width="162" height="26" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1" />
+            <text x="375" y="134" text-anchor="middle" font-size="11.2" font-weight="800" fill="#047857">nav2_amcl → /amcl_pose</text>
+            <text x="375" y="165" text-anchor="middle" font-size="11.2" fill="#475569">/robot_i/cmd_vel · /carrying</text>
+            <text x="375" y="186" text-anchor="middle" font-size="11.2" fill="#475569">/warehouse/fleet_viz</text>
+            <text x="375" y="207" text-anchor="middle" font-size="11.2" font-weight="700" fill="#1d4ed8">/vda5050/robot_i/*</text>
+            <text x="375" y="232" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">/gt_pose (오차 계측 전용)</text>
+
+            <!-- Right Column: Central FMS -->
+            <rect x="514" y="14" width="394" height="250" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.6" />
+            <text x="711" y="42" text-anchor="middle" font-size="14" font-weight="800" fill="#1e3a8a">Central Warehouse FMS (fms_server.py)</text>
+
+            <rect x="532" y="58" width="172" height="86" rx="10" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.4" />
+            <text x="618" y="84" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Task Dispatcher</text>
+            <text x="618" y="105" text-anchor="middle" font-size="11.2" fill="#334155">Hungarian · Cost · Nearest</text>
+            <text x="618" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Urgent Preemption</text>
+
+            <rect x="718" y="58" width="172" height="86" rx="10" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.4" />
+            <text x="804" y="84" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Traffic Manager</text>
+            <text x="804" y="105" text-anchor="middle" font-size="11.2" fill="#334155">ZoneLock · ST-A* · CBS</text>
+            <text x="804" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">WFG DFS · Smart Yield</text>
+
+            <rect x="532" y="158" width="172" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="618" y="184" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">VDA 5050 v2.0</text>
+            <text x="618" y="205" text-anchor="middle" font-size="11.2" fill="#334155">Base / Horizon JSON</text>
+            <text x="618" y="225" text-anchor="middle" font-size="11" fill="#64748b">Order · State Telemetry</text>
+
+            <rect x="718" y="158" width="172" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="804" y="184" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Control Room UI</text>
+            <text x="804" y="205" text-anchor="middle" font-size="11.2" fill="#334155">실시간 2D 맵 · AMCL 오차</text>
+            <text x="804" y="225" text-anchor="middle" font-size="11" fill="#64748b">주문 큐 · 화물 · 고장 주입</text>
+
+            <!-- Connectors -->
+            <line x1="236" y1="74" x2="275" y2="112" stroke="#1d4ed8" stroke-width="2" marker-end="url(#ar-blue)" />
+            <line x1="236" y1="204" x2="275" y2="164" stroke="#047857" stroke-width="2" marker-end="url(#ar-green)" />
+            <line x1="472" y1="124" x2="511" y2="124" stroke="#1d4ed8" stroke-width="2" marker-end="url(#ar-blue)" />
+            <line x1="511" y1="154" x2="472" y2="154" stroke="#047857" stroke-width="2" marker-end="url(#ar-green)" />
+          </svg>
+        </div>
+
+        <div class="summary-grid-3">
+          <div class="summary-card">
+            <strong>구축 전략</strong>
+            AI 코딩 도구로 3D 창고 프롭·AMR 모델·웹 대시보드 등 테스트베드를 신속히 프로토타이핑하고, 알고리즘 비교·파라미터 튜닝·엣지케이스 트러블슈팅에 집중했습니다.
+          </div>
+          <div class="summary-card">
+            <strong>이중 백엔드 분리</strong>
+            물류창고를 2D로 단순화해 배차·교통정리 알고리즘을 빠르게 반복 검증하는 <strong>자체 경량 테스트 환경(<code>sim2d_node.py</code>)</strong>과 <code>Isaac Sim 6.2</code>(3D 물리·센서 검증)가 동일한 ROS 2 토픽을 공유해 FMS 코드 수정 없이 전환 가능합니다.
+          </div>
+          <div class="summary-card">
+            <strong>센서 기반 폐루프</strong>
+            시뮬레이터 정답 좌표(GT)를 제어에서 제거하고 RTX LiDAR + 노이즈 휠 오도메트리 기반 AMCL 추정 위치만으로 다중 로봇 관제를 완수했습니다.
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: 4-PHASE STEP STACK -->
+      <section class="detail-section">
+        <h2>2. 단계별 구축 및 문제 해결 (Phase 1 → Phase 4)</h2>
+
+        <div class="step-stack">
+          <!-- PHASE 1 -->
+          <div class="step-card" id="phase1">
+            <div class="step-head">
+              <span class="step-badge">PHASE 1</span>
+              <h3>단일 로봇 SLAM &amp; 자율주행(Nav2) 시뮬레이션 검증</h3>
+            </div>
+            <ul class="step-bullets">
+              <li><strong>구축 목표:</strong> Isaac Sim 6.2에 TurtleBot3 Waffle Pi를 올려, 실제 센서 조건(3.5m LDS-01 · 노이즈 오도메트리 · IMU)에서 <code>slam_toolbox</code>, <code>Cartographer</code>, <code>Nav2(AMCL)</code>의 실패 원인과 파라미터 민감도를 검증했습니다.</li>
+              <li><strong>트러블슈팅:</strong> ① 바퀴 관절각 <code>±π</code> 경계 점프(<code>-20.7cm / 41.2°</code>)를 <code>atan2(sin(Δ), cos(Δ))</code> 언래핑으로 제거, ② 보조바퀴 마찰 <code>0.0</code> + 60Hz <code>/tf</code> + Ceres <code>HuberLoss</code> 적용, ③ Loop Closure 탐색 반경 <code>8.0m → 3.0m</code> 및 <code>response_fine: 0.78</code> 보수화로 인접 방 오매칭 차단, ④ Cartographer IMU에 60Hz EMA 필터(<code>α=0.2</code>) 적용.</li>
+              <li><strong>검증 결과:</strong> 지도 없이 주행 시 누적 드리프트로 경로가 막히는 반면, 저장된 SLAM 지도 + AMCL 기반 주행에서는 1회전 순회 동안 위치를 안정적으로 유지함을 확인했습니다.</li>
+            </ul>
+            <figure class="figure-card">
+              <img src="images/phase1_slam_sim.jpg" alt="Isaac Sim 6.2와 RViz2 단일 로봇 SLAM 시뮬레이션 화면" />
+              <figcaption><strong>Phase 1 시뮬레이션 환경</strong> — 우: Isaac Sim 6.2(TurtleBot3 + RTX 2D LiDAR) / 좌: ROS 2 RViz2 실시간 SLAM 지도 작성</figcaption>
+            </figure>
+            <div class="demo-grid" style="margin-top: 12px; margin-bottom: 0;">
+              <figure class="figure-card">
+                <img src="images/slam_smear_before.png" alt="Odom 경계 점프 및 보조바퀴 마찰로 인한 맵 뭉개짐" />
+                <figcaption><strong>Before ①</strong> — 바퀴 ±π 점프 · 보조바퀴 마찰로 회전 시 맵 뭉개짐</figcaption>
+              </figure>
+              <figure class="figure-card">
+                <img src="images/slam_false_loop_before.png" alt="Loop Closure 탐색 반경 과다로 인한 인접 방 오매칭" />
+                <figcaption><strong>Before ②</strong> — 탐색 반경(8.0m) 과다로 인접 방 벽 오매칭 발생</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <!-- PHASE 2 -->
+          <div class="step-card" id="phase2">
+            <div class="step-head">
+              <span class="step-badge">PHASE 2</span>
+              <h3>다중 로봇 물류 관제(FMS) 알고리즘 구축 &amp; 정량 벤치마크</h3>
+            </div>
+            <p class="visual-note" style="margin-top:8px;font-size:13.8px;color:var(--ink-secondary);">
+              3D 물리 연산 없이 물류창고 통로와 로봇 이동만 2D로 단순화한 경량 테스트 환경(<code>sim2d_node.py</code>, 로봇 간 충돌 차단 포함)을 직접 만들어, 여러 AMR의 작업 배차(MRTA)·교통정리(MAPF) 시나리오를 빠르게 반복 실험했습니다.
+            </p>
+
+            <!-- Stacked Core Takeaways (Clean Line Breaks) -->
+            <div class="summary-stack">
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ① · 양방통행보다 일방통행이 압도적으로 유리</strong>
+                일방통행 그래프 + 유휴 로봇 대피 적용만으로 동일 <code>zone_lock</code> 대비 처리량 <span class="accent-t">2.4x</span>, 누적 대기 <span class="accent-t">-72%</span>, 교착 <span class="accent-t">0회</span> 달성.
+              </div>
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ② · Hungarian 우세 &amp; 2-Level CBS의 품질–연산 트레이드오프</strong>
+                • <strong>배차(MRTA):</strong> <strong>Hungarian</strong>이 Greedy(<code>cost_based</code>) 대비 공차 주행 <span class="accent-t">-23%</span> · 누적 대기 <span class="accent-t">-38%</span> 절감.<br>
+                • <strong>경로(MAPF):</strong> <strong>2-Level CBS</strong>가 공차 <span class="accent-t">-52%</span> · 교착 <span class="accent-t">-63%</span>를 줄이나 연산 시간은 <code>0.017ms → 2.710ms</code>로 증가.
+              </div>
+            </div>
+
+            <figure class="figure-card" style="margin-bottom: 14px;">
+              <img src="images/2d_sim_node.png" alt="2D 창고 단순화 시뮬레이터(sim2d_node.py) 일방통행 및 다중 로봇 경로 실험 화면" />
+              <figcaption><strong>2D 창고 단순화 테스트 환경 (<code>sim2d_node.py</code>)</strong> — 일방통행 화살표, 4개 랙 블록, 로봇별 예정 경로선(R1~R3) 및 입출고 대기 화물(<code>P1/P2</code>)</figcaption>
+            </figure>
+
+            <p class="visual-note" style="margin: 4px 0 8px; font-size: 13px; color: var(--ink-secondary);">
+              ※ <strong>통제 비교 실험:</strong> 각 단계에서 나머지 2개 조건은 고정하고, <span class="var-changed" style="padding:1px 6px;font-size:11.8px;">파란 배지</span>로 표시된 <strong>1개 변수만 변경</strong>하여 정량 효과를 측정했습니다.
+            </p>
+            <div class="table-wrap" style="margin-top: 0;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>실험 단계</th>
+                    <th>통행 경로</th>
+                    <th>작업 배차 (MRTA)</th>
+                    <th>경로 설정 (MAPF)</th>
+                    <th>정량 결과 (Before → After)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Stage 1</strong><br>통행 인프라</td>
+                    <td><span class="var-changed">양방 → 일방+Idle 대피</span></td>
+                    <td><span class="var-fixed"><code>nearest</code></span></td>
+                    <td><span class="var-fixed"><code>zone_lock</code></span></td>
+                    <td>완료 <code>8/10 → 10/10</code> · 처리량 <span class="accent-t">2.4x (12.69/분)</span><br>대기 <span class="accent-t">175.1s → 48.5s (-72%)</span> · 교착 <span class="accent-t">0</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Stage 2</strong><br>작업 배차</td>
+                    <td><span class="var-fixed">일방통행 (일괄 20건)</span></td>
+                    <td><span class="var-changed">cost_based → hungarian</span></td>
+                    <td><span class="var-fixed"><code>zone_lock</code></span></td>
+                    <td>공차 <span class="accent-t">167.0m → 129.2m (-23%)</span><br>대기 <span class="accent-t">146.0s → 89.8s (-38%)</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Stage 3</strong><br>경로 설정</td>
+                    <td><span class="var-fixed">양방통행 (5대 · 60s)</span></td>
+                    <td><span class="var-fixed"><code>nearest</code></span></td>
+                    <td><span class="var-changed">space_time → 2-Level cbs</span></td>
+                    <td>공차 <span class="accent-t">193.7m → 93.4m (-52%)</span> · 교착 <span class="accent-t">-63%</span><br>계획 시간 <code>0.172ms → 2.710ms</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <details class="glossary-box" style="margin-top:12px;">
+              <summary class="glossary-title" style="cursor:pointer;margin-bottom:0;">핵심 알고리즘 용어 정리 (클릭하여 펼치기)</summary>
+              <div class="glossary-grid" style="margin-top:10px;">
+                <div>
+                  <p><strong>• Greedy (<code>nearest</code> / <code>cost_based</code>):</strong> 주문 순서대로 당장 가장 가까운(또는 비용이 낮은) 로봇에 즉시 배정.</p>
+                  <p><strong>• Hungarian (MRTA):</strong> 대기 주문과 유휴 로봇의 <code>M×N</code> 비용 행렬을 한 번에 풀어 전체 공차 주행 합을 최소화.</p>
+                  <p><strong>• Deadhead (공차 주행):</strong> 화물 없이 빈 차로 상차지까지 이동하는 거리.</p>
+                </div>
+                <div>
+                  <p><strong>• Zone Lock (신호등):</strong> 노드·엣지에 1대만 진입하도록 잠금을 거는 초고속(<code>0.017ms</code>) 방식.</p>
+                  <p><strong>• Space-Time A* (시공간 예약):</strong> 공간에 시간(<code>t</code>)을 더해 선행 로봇 예약표를 피해 우회하는 선착순 계획.</p>
+                  <p><strong>• 2-Level CBS:</strong> 충돌 지점에 양보 제약을 분기해 전체 이동 비용이 최소인 공동 경로를 찾는 전역 최적 MAPF.</p>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- PHASE 3 -->
+          <div class="step-card" id="phase3">
+            <div class="step-head">
+              <span class="step-badge">PHASE 3</span>
+              <h3>리얼 3D 물류창고 · 실무형 관제실 UI · VDA 5050 v2.0 구현</h3>
+            </div>
+            <p class="visual-note" style="margin-top:8px;font-size:13.8px;color:var(--ink-secondary);">
+              Phase 2에서 검증한 FMS 서버를 수정 없이 좁은 단일 차선(<code>~1.15m</code>) 3D 물리 물류창고와 산업용 Lift AMR에 연결하고, 실무 관제실 UI 및 VDA 5050 v2.0 규격을 적용했습니다.
+            </p>
+            <div class="summary-stack">
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ① · 2D FMS 무수정 3D 연동 &amp; 실무형 관제실 구축</strong>
+                동일 ROS 2 토픽으로 3D 창고(3단 랙 · 입출고 컨베이어 · 일방통행 바닥 화살표)를 연동하고, VDA 5050 v2.0(<code>Base/Horizon</code>) 패킷 · 로봇별 3D/2D 경로 · 동적 대기 화물을 실시간 1:1 동기화.
+              </div>
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ② · 3D 운영 엣지케이스 2종 해소 (Smart Yield · 긴급 선점)</strong>
+                • <strong>Smart Yield:</strong> 막다른 충전소 <code>C2(R4)</code> ↔ 교차로 <code>W_MID(R2)</code> 연쇄 교착을 <strong>빈 인접 노드가 있는 교차로 로봇 우선 양보</strong> 및 점유 충전소 중복 배정 차단으로 해소.<br>
+                • <strong>Urgent Preemption:</strong> <code>urgency_bonus(-60)</code> 강화 + 빈 차(<code>TO_PICKUP</code>) 즉시 경로 전환으로 긴급 주문 최우선 처리.
+              </div>
+            </div>
+            <div class="demo-grid" style="margin-top: 14px; margin-bottom: 0;">
+              <figure class="figure-card">
+                <img src="images/web_dashboard1.png" alt="실시간 웹 관제 대시보드 및 주문 큐 화면" />
+                <figcaption><strong>실무형 관제 대시보드 (Control Room UI)</strong> — 실시간 2D 지도 · 로봇별 임무 카드 · 주문 큐 연동</figcaption>
+              </figure>
+              <figure class="figure-card">
+                <img src="images/deadlock_c2_before.png" alt="충전소 C2와 교차로 W_MID 간 2대 정면 교착 및 4대 연쇄 정지 화면" />
+                <figcaption><strong>Before (운영 중 발견한 교착)</strong> — 충전소 <code>C2(R4)</code> ↔ 교차로 <code>W_MID(R2)</code> 정면 대치 → Smart Yield로 해소</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <!-- PHASE 4 -->
+          <div class="step-card" id="phase4">
+            <div class="step-head">
+              <span class="step-badge success">PHASE 4 · FINAL</span>
+              <h3>3D 창고 SLAM 매핑 + 다중 로봇 AMCL 폐루프 통합</h3>
+            </div>
+            <p class="visual-note" style="margin-top:8px;font-size:13.8px;color:var(--ink-secondary);">
+              시뮬레이터 정답 좌표(GT)를 제어 루프에서 완전히 제거하고, AMR RTX 2D LiDAR + 노이즈 휠 오도메트리 기반의 SLAM 지도 구축 → 다중 로봇 <code>nav2_amcl</code> 폐루프 관제를 완성했습니다.
+            </p>
+            <div class="summary-stack">
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ① · 정답 좌표(GT) 제거 &amp; 평균 AMCL 오차 <span class="accent-t">2.8~3.7cm</span> 달성</strong>
+                <code>slam_toolbox</code>로 3D 창고 지도(<code>411×283 @ 0.05m</code>)를 직접 생성·저장하고, 3대 다중 AMR이 230초+ 연속 주행 동안 평균 오차 <span class="accent-t">2.8~3.7cm</span> · 근접 경고 <span class="accent-t">0건</span>으로 폐루프 배달 완수.
+              </div>
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ② · 물리·센서 통합 트러블슈팅 3종 해결</strong>
+                • <strong>RTX LiDAR 0 스캔 해소:</strong> 상판(<code>lift_deck</code>) 매립 및 중복 <code>PhysicsScene</code> 제거 → <code>z=0.58m</code> 배치로 <span class="accent-t">345/360</span> 레이저 히트 확보.<br>
+                • <strong>AMCL QoS 정합:</strong> 초기 포즈 누락 문제를 <code>TRANSIENT_LOCAL</code> 구독으로 해결하고 60Hz <code>odom</code>과 결합.<br>
+                • <strong>주행 제어기 튜닝:</strong> 18kg 관성·AMCL 오차에 의한 지그재그 주행을 <code>kp_ang 2.2→1.2</code>, <code>max_angular 0.95</code>, 데드밴드 <code>2.5°</code>, <code>goal_tol 0.28m</code>로 안정화.
+              </div>
+            </div>
+            <div class="demo-grid" style="margin-top: 14px; margin-bottom: 12px;">
+              <figure class="figure-card">
+                <video controls playsinline muted preload="metadata" src="images/map_drawing.mp4"></video>
+                <figcaption><strong>시연 영상 ① · 3D 창고 SLAM 매핑</strong> — Isaac Sim RTX LiDAR + RViz2 실시간 지도 생성</figcaption>
+              </figure>
+              <figure class="figure-card">
+                <video controls playsinline muted preload="metadata" src="images/test_video.mp4"></video>
+                <figcaption><strong>시연 영상 ② · 다중 AMR AMCL 폐루프 관제</strong> — 저장된 SLAM 지도 기반 3대 협업 주행</figcaption>
+              </figure>
+            </div>
+            <div class="demo-grid" style="margin-top: 0; margin-bottom: 0;">
+              <figure class="figure-card light-bg">
+                <img src="images/warehouse_slam_map.png" alt="slam_toolbox로 저장된 3D 창고 SLAM 지도 warehouse_realistic.pgm" />
+                <figcaption><strong>생성된 3D 창고 SLAM 지도</strong> — <code>411×283 @ 0.05m</code> (4개 랙·외벽·컨베이어 반영)</figcaption>
+              </figure>
+              <figure class="figure-card">
+                <img src="images/webdashboard2.png" alt="AMCL 평균 오차 3.7cm 및 VDA 5050 Base/Horizon 패킷 실시간 관제 화면" />
+                <figcaption><strong>AMCL 폐루프 &amp; VDA 5050 패킷</strong> — 평균 오차 <span class="accent-t">3.7cm</span> · <code>Base/Horizon</code> JSON 실시간 전송</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: PERFORMANCE COMPARISON CHART -->
+      <section class="detail-section" id="chart">
+        <h2>3. 한눈에 보는 성능 비교 그래프</h2>
+
+        <div class="arch-diagram">
+          <svg viewBox="0 0 920 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="일방통행 대기시간·처리량 개선 및 MAPF 알고리즘별 공차 주행·교착 비교 그래프">
+            <!-- Left Panel: One-Way & Hungarian -->
+            <rect x="12" y="12" width="438" height="276" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+            <text x="30" y="40" font-size="14" font-weight="800" fill="#0f172a">인프라 &amp; 배차 최적화 효과 (누적 대기시간 ↓)</text>
+            <text x="30" y="58" font-size="11.5" fill="#64748b">낮을수록 혼잡·병목 감소 (Sim2D 동일 시나리오 실측)</text>
+            <line x1="30" y1="70" x2="432" y2="70" stroke="#f1f5f9" stroke-width="1.5" />
+
+            <!-- Left Row 1 -->
+            <text x="158" y="100" text-anchor="end" font-size="12" font-weight="700" fill="#334155">양방통행 (3대)</text>
+            <text x="158" y="115" text-anchor="end" font-size="10.2" fill="#94a3b8">완료 8/10 · 5.33/분</text>
+            <rect x="168" y="90" width="184" height="22" rx="5" fill="#f1f5f9" />
+            <rect x="168" y="90" width="184" height="22" rx="5" fill="#dc2626" />
+            <text x="360" y="106" font-size="11.5" font-weight="800" fill="#dc2626">175.1 s</text>
+
+            <!-- Left Row 2 -->
+            <text x="158" y="148" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">일방+Idle 대피</text>
+            <text x="158" y="163" text-anchor="end" font-size="10.2" font-weight="600" fill="#047857">완료 10/10 · 12.69/분</text>
+            <rect x="168" y="138" width="184" height="22" rx="5" fill="#f1f5f9" />
+            <rect x="168" y="138" width="51" height="22" rx="5" fill="#059669" />
+            <text x="228" y="154" font-size="11.5" font-weight="800" fill="#047857">48.5 s (-72%)</text>
+
+            <!-- Left Row 3 -->
+            <text x="158" y="204" text-anchor="end" font-size="12" font-weight="700" fill="#334155">cost_based (20건)</text>
+            <text x="158" y="219" text-anchor="end" font-size="10.2" fill="#94a3b8">Greedy · 공차 167.0m</text>
+            <rect x="168" y="194" width="184" height="22" rx="5" fill="#f1f5f9" />
+            <rect x="168" y="194" width="154" height="22" rx="5" fill="#64748b" />
+            <text x="330" y="210" font-size="11.5" font-weight="700" fill="#475569">146.0 s</text>
+
+            <!-- Left Row 4 -->
+            <text x="158" y="252" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">hungarian (20건)</text>
+            <text x="158" y="267" text-anchor="end" font-size="10.2" font-weight="600" fill="#1d4ed8">전역 최적 · 공차 129.2m</text>
+            <rect x="168" y="242" width="184" height="22" rx="5" fill="#f1f5f9" />
+            <rect x="168" y="242" width="95" height="22" rx="5" fill="#1d4ed8" />
+            <text x="272" y="258" font-size="11.5" font-weight="800" fill="#1d4ed8">89.8 s (-38%)</text>
+
+            <!-- Right Panel: MAPF Deadhead & Deadlocks -->
+            <rect x="466" y="12" width="442" height="276" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+            <text x="484" y="40" font-size="14" font-weight="800" fill="#0f172a">MAPF 3종 비교 — 공차 주행 &amp; 교착 (양방 5대)</text>
+            <rect x="484" y="50" width="12" height="10" rx="2" fill="#2563eb" />
+            <text x="502" y="59" font-size="11" font-weight="600" fill="#475569">공차 주행 (m)</text>
+            <rect x="596" y="50" width="12" height="10" rx="2" fill="#059669" />
+            <text x="614" y="59" font-size="11" font-weight="600" fill="#475569">교착 발생 (회)</text>
+            <line x1="484" y1="70" x2="890" y2="70" stroke="#f1f5f9" stroke-width="1.5" />
+
+            <!-- Right Row 1: zone_lock -->
+            <text x="594" y="104" text-anchor="end" font-size="12" font-weight="700" fill="#334155">zone_lock</text>
+            <text x="594" y="119" text-anchor="end" font-size="10.2" fill="#64748b">0.017 ms (초고속)</text>
+            <rect x="604" y="92" width="176" height="14" rx="4" fill="#f1f5f9" />
+            <rect x="604" y="92" width="130" height="14" rx="4" fill="#2563eb" />
+            <text x="788" y="103" font-size="11" font-weight="700" fill="#1d4ed8">142.5 m</text>
+            <rect x="604" y="110" width="176" height="14" rx="4" fill="#f1f5f9" />
+            <rect x="604" y="110" width="134" height="14" rx="4" fill="#64748b" />
+            <text x="788" y="121" font-size="11" font-weight="700" fill="#475569">63 회</text>
+
+            <!-- Right Row 2: space_time -->
+            <text x="594" y="168" text-anchor="end" font-size="12" font-weight="700" fill="#334155">space_time</text>
+            <text x="594" y="183" text-anchor="end" font-size="10.2" fill="#64748b">0.172 ms (선착순)</text>
+            <rect x="604" y="156" width="176" height="14" rx="4" fill="#f1f5f9" />
+            <rect x="604" y="156" width="176" height="14" rx="4" fill="#dc2626" />
+            <text x="788" y="167" font-size="11" font-weight="700" fill="#dc2626">193.7 m</text>
+            <rect x="604" y="174" width="176" height="14" rx="4" fill="#f1f5f9" />
+            <rect x="604" y="174" width="176" height="14" rx="4" fill="#dc2626" />
+            <text x="788" y="185" font-size="11" font-weight="700" fill="#dc2626">83 회</text>
+
+            <!-- Right Row 3: cbs -->
+            <text x="594" y="232" text-anchor="end" font-size="12" font-weight="800" fill="#0f172a">2-Level CBS</text>
+            <text x="594" y="247" text-anchor="end" font-size="10.2" font-weight="600" fill="#047857">2.710 ms (전역 최적)</text>
+            <rect x="604" y="220" width="176" height="14" rx="4" fill="#f1f5f9" />
+            <rect x="604" y="220" width="85" height="14" rx="4" fill="#1d4ed8" />
+            <text x="788" y="231" font-size="11" font-weight="800" fill="#1d4ed8">93.4 m (-52%)</text>
+            <rect x="604" y="238" width="176" height="14" rx="4" fill="#f1f5f9" />
+            <rect x="604" y="238" width="66" height="14" rx="4" fill="#059669" />
+            <text x="788" y="249" font-size="11" font-weight="800" fill="#047857">31 회 (-63%)</text>
+          </svg>
+        </div>
+        <p class="visual-note">※ 모든 벤치마크 수치는 동일 주문 시나리오에서 <code>fms/run_benchmark.py</code>로 실측한 결과이며, 3D AMCL 폐루프 오차(2.8~3.7cm)는 Isaac Sim 6.2 PhysX + RTX LiDAR + 노이즈 휠 오도메트리(<code>low</code>) 환경에서 측정했습니다.</p>
+      </section>
+
+      <!-- SECTION 4: LIMITATIONS & ROADMAP -->
+      <section class="archive-card" aria-label="현재 한계점 및 실무 확장 계획">
+        <h3>현재 한계점 및 실무 확장 계획</h3>
+        <p>현재 중앙 FMS가 그래프 노드 간 차동 구동 제어기(<code>Go-to-Goal</code>)로 직접 <code>cmd_vel</code>을 하달하므로, 통로 내 비정형 동적 장애물 회피는 단순 안전 정지 수준으로 구현되어 있습니다.</p>
+        <ul>
+          <li><strong>분산 로컬 주행 연동:</strong> 중앙 FMS는 VDA 5050 <code>Base/Horizon</code> 노드 시퀀스만 MQTT 브로커로 하달하고, 각 AMR의 <code>Nav2 Local Planner (MPPI/DWB)</code>가 LiDAR Costmap 기반 회피와 정밀 도킹을 전담하는 실무 표준 구조로 확장.</li>
+          <li><strong>대규모 플릿 스케일링:</strong> 20~100대 규모에서도 실시간 계획 시간을 유지하도록 순수 CBS를 <strong>Windowed CBS / ECBS</strong>로 확장.</li>
+        </ul>
+        <div class="hero-actions" style="margin-top: 0;">
+          <a class="cta-solid" href="https://github.com/shouttt1320/warehouse-fms-isaac-slam" target="_blank" rel="noopener">GitHub 저장소 · 소스 코드 보기 ↗</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightbox-img" src="" alt="확대 이미지" />
   </div>
-
-  <!-- ARCHITECTURE & EVOLUTION -->
-  <section id="evolution">
-    <div class="phase-header">
-      <span class="phase-pill">Architecture &amp; Story</span>
-      <h2>구축 전략, 시스템 아키텍처 및 4단계 발전 흐름</h2>
-    </div>
-    <div class="callout">
-      <strong>구축 전략 (AI-Assisted Prototyping + Core Robotics Engineering):</strong>
-      AI 코딩 도구를 활용해 3D 물류창고 프롭·산업용 AMR 모델·웹 관제 대시보드 등 테스트베드 인프라를 신속히 구축하고,
-      확보한 시간을 <strong>SLAM 파라미터 튜닝, 다중 로봇 배차/교통 알고리즘 비교(MRTA/MAPF), 시뮬레이션 주행 중 발견한 교착·센서 오류 트러블슈팅, 정량 벤치마크 검증</strong>에 집중했습니다.
-    </div>
-
-    <!-- Evolution Flowchart SVG -->
-    <div class="svg-wrap">
-      <svg viewBox="0 0 920 155" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="4-Phase Evolution">
-        <defs>
-          <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
-          </marker>
-        </defs>
-        <rect x="10" y="18" width="200" height="118" rx="10" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.8" />
-        <text x="110" y="42" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="800">PHASE 1 · 단일 로봇</text>
-        <text x="110" y="62" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">SLAM &amp; Nav2 실험실</text>
-        <text x="110" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">Waffle Pi · 3.5m LiDAR</text>
-        <text x="110" y="101" text-anchor="middle" fill="#93a6c2" font-size="10.5">SLAM Toolbox / Cartographer</text>
-        <text x="110" y="118" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">오매칭·드리프트·AMCL 체득</text>
-
-        <rect x="242" y="18" width="200" height="118" rx="10" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.8" />
-        <text x="342" y="42" text-anchor="middle" fill="#a78bfa" font-size="11.5" font-weight="800">PHASE 2 · 다중 로봇 코어</text>
-        <text x="342" y="62" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">FMS 알고리즘 &amp; 벤치마크</text>
-        <text x="342" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">Sim2D 고속 테스트베드</text>
-        <text x="342" y="101" text-anchor="middle" fill="#93a6c2" font-size="10.5">일방통행 · Hungarian · CBS</text>
-        <text x="342" y="118" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">처리량 2.4x · 공차 -52%</text>
-
-        <rect x="474" y="18" width="200" height="118" rx="10" fill="rgba(251,191,36,0.12)" stroke="#fbbf24" stroke-width="1.8" />
-        <text x="574" y="42" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="800">PHASE 3 · 3D &amp; 관제실</text>
-        <text x="574" y="62" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">리얼 3D 창고 &amp; VDA 5050</text>
-        <text x="574" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">산업용 Lift AMR · 좁은 통로</text>
-        <text x="574" y="101" text-anchor="middle" fill="#93a6c2" font-size="10.5">Control Room · 동적 화물</text>
-        <text x="574" y="118" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">C2 교착(Smart Yield)·긴급선점</text>
-
-        <rect x="706" y="18" width="204" height="118" rx="10" fill="rgba(52,211,153,0.14)" stroke="#34d399" stroke-width="2" />
-        <text x="808" y="42" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="800">PHASE 4 · 센서 폐루프 완성</text>
-        <text x="808" y="62" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">3D SLAM + 다중 AMCL</text>
-        <text x="808" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">RTX LiDAR + 노이즈 휠 Odom</text>
-        <text x="808" y="101" text-anchor="middle" fill="#93a6c2" font-size="10.5">정답 좌표(GT) 완전 제거</text>
-        <text x="808" y="118" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">평균 오차 2.8~3.7cm 주행</text>
-
-        <line x1="210" y1="77" x2="240" y2="77" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arr1)" />
-        <line x1="442" y1="77" x2="472" y2="77" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arr1)" />
-        <line x1="674" y1="77" x2="704" y2="77" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arr1)" />
-      </svg>
-    </div>
-
-    <h3>최종 통합 시스템 아키텍처 (이중 백엔드 + 센서 기반 폐루프)</h3>
-    <div class="svg-wrap">
-      <svg viewBox="0 0 880 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System Architecture">
-        <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
-          </marker>
-        </defs>
-        <rect x="16" y="22" width="210" height="86" rx="10" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.8" />
-        <text x="121" y="52" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">Sim2D Kinematic Sim</text>
-        <text x="121" y="72" text-anchor="middle" fill="#93a6c2" font-size="11">1~8 Robots · 고속 벤치마크</text>
-        <text x="121" y="90" text-anchor="middle" fill="#93a6c2" font-size="10.5">물리 충돌 차단 · 10~20건 시나리오</text>
-
-        <rect x="16" y="138" width="210" height="88" rx="10" fill="rgba(52,211,153,0.12)" stroke="#34d399" stroke-width="1.8" />
-        <text x="121" y="168" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">Isaac Sim 6.2 (PhysX 3D)</text>
-        <text x="121" y="188" text-anchor="middle" fill="#93a6c2" font-size="11">Industrial Lift AMR · RTX LiDAR</text>
-        <text x="121" y="206" text-anchor="middle" fill="#93a6c2" font-size="10.5">노이즈 휠 Odom · 동적 화물 · 3D 경로</text>
-
-        <rect x="276" y="34" width="174" height="182" rx="10" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.8" />
-        <text x="363" y="60" text-anchor="middle" fill="currentColor" font-size="13" font-weight="800">ROS 2 Jazzy + AMCL</text>
-        <text x="363" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">/robot_i/scan (10Hz LiDAR)</text>
-        <text x="363" y="103" text-anchor="middle" fill="#93a6c2" font-size="10.5">/robot_i/odom (60Hz Noisy)</text>
-        <text x="363" y="122" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">→ nav2_amcl (/amcl_pose)</text>
-        <text x="363" y="143" text-anchor="middle" fill="#93a6c2" font-size="10.5">/robot_i/cmd_vel, /carrying</text>
-        <text x="363" y="163" text-anchor="middle" fill="#93a6c2" font-size="10.5">/warehouse/fleet_viz</text>
-        <text x="363" y="183" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700">/vda5050/robot_i/*</text>
-        <text x="363" y="202" text-anchor="middle" fill="#fbbf24" font-size="10">/gt_pose (오차 계측 전용)</text>
-
-        <rect x="498" y="22" width="364" height="204" rx="12" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.8" />
-        <text x="680" y="48" text-anchor="middle" fill="currentColor" font-size="14" font-weight="800">Central Warehouse FMS (fms_server.py)</text>
-        <rect x="516" y="64" width="158" height="62" rx="8" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.2" />
-        <text x="595" y="86" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="700">Task Dispatcher</text>
-        <text x="595" y="104" text-anchor="middle" fill="#93a6c2" font-size="10">Hungarian · Cost · Preempt</text>
-        <rect x="686" y="64" width="158" height="62" rx="8" fill="rgba(52,211,153,0.12)" stroke="#34d399" stroke-width="1.2" />
-        <text x="765" y="86" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="700">Traffic Manager</text>
-        <text x="765" y="104" text-anchor="middle" fill="#93a6c2" font-size="10">ZoneLock · ST-A* · CBS · WFG</text>
-        <rect x="516" y="140" width="158" height="68" rx="8" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.2" />
-        <text x="595" y="164" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="700">VDA 5050 v2.0</text>
-        <text x="595" y="182" text-anchor="middle" fill="#93a6c2" font-size="10">Base / Horizon JSON</text>
-        <text x="595" y="197" text-anchor="middle" fill="#93a6c2" font-size="10">Order &amp; State Telemetry</text>
-        <rect x="686" y="140" width="158" height="68" rx="8" fill="rgba(248,113,113,0.12)" stroke="#f87171" stroke-width="1.2" />
-        <text x="765" y="164" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="700">Control Room UI</text>
-        <text x="765" y="182" text-anchor="middle" fill="#93a6c2" font-size="10">2D Live Map · AMCL 오차</text>
-        <text x="765" y="197" text-anchor="middle" fill="#93a6c2" font-size="10">주문 큐 · 화물 시각화 · 고장</text>
-
-        <line x1="226" y1="68" x2="274" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
-        <line x1="226" y1="180" x2="274" y2="148" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
-        <line x1="450" y1="112" x2="496" y2="112" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
-        <line x1="496" y1="138" x2="450" y2="138" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)" />
-      </svg>
-    </div>
-  </section>
-
-  <!-- PHASE 1: SINGLE-ROBOT SLAM -->
-  <section id="phase1">
-    <div class="phase-header">
-      <span class="phase-pill">Phase 1</span>
-      <h2>단일 로봇 SLAM &amp; 자율주행(Nav2) 실험실 구축</h2>
-    </div>
-
-    <div class="gbr-grid">
-      <div class="gbr-box">
-        <div class="gbr-title">구축 목표</div>
-        <p>Isaac Sim 6.2에 TurtleBot3 Waffle Pi를 올려, 실제 센서 조건(3.5m LiDAR·노이즈 오도메트리·IMU)에서 <strong>SLAM 지도 작성과 Nav2 자율주행의 실패 원인과 파라미터 민감도</strong>를 검증하는 실험 환경 구축.</p>
-      </div>
-      <div class="gbr-box build">
-        <div class="gbr-title">구현 내용</div>
-        <p><code>slam_toolbox</code>(4종 프리셋), <code>Cartographer</code>(LiDAR / IMU 융합), <code>Nav2</code>(Online SLAM vs 저장 맵 AMCL) 비교 환경 및 <code>rosbag2</code> 동일 주행 리플레이 파이프라인 구축.</p>
-      </div>
-      <div class="gbr-box result">
-        <div class="gbr-title">검증 결과</div>
-        <p>초기 매핑 붕괴·오매칭 원인 4종을 직접 해결하고, <strong>지도 유무에 따른 Nav2 주행 안정성 차이</strong>(지도 없이 주행 시 누적 드리프트로 막힘 vs 저장 맵+AMCL 안정 순회)를 실측으로 확인.</p>
-      </div>
-    </div>
-
-    <h3>Isaac Sim 6.2 + ROS 2 SLAM 시뮬레이션 환경</h3>
-    <div class="media-grid">
-      <div class="media-card full">
-        <img class="media-img" src="images/phase1_slam_sim.jpg" alt="Isaac Sim 6.2 and RViz2 Single-Robot SLAM Simulation" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>Phase 1 시뮬레이션 환경:</strong> 우측 Isaac Sim 6.2(TurtleBot3 Waffle Pi + RTX 2D LiDAR)와 좌측 ROS 2 RViz2 실시간 SLAM 지도 작성 화면 (클릭하여 확대)</div>
-      </div>
-    </div>
-
-    <h3>시뮬레이션 주행 중 발생한 SLAM 실패 사례 &amp; 해결 과정</h3>
-    <div class="media-grid">
-      <div class="media-card">
-        <img class="media-img" src="images/slam_smear_before.png" alt="Odom wrap-around and caster drag smearing" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>Before ①:</strong> 바퀴 각도 ±π 점프(-20.7cm / 41.2°)와 보조바퀴 끌림 마찰로 회전 시 맵이 심하게 뭉개진 현상</div>
-      </div>
-      <div class="media-card">
-        <img class="media-img" src="images/slam_false_loop_before.png" alt="False Loop Closure map jump" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>Before ②:</strong> <code>loop_search_space_dimension: 8.0m</code>가 인접 방 벽을 오매칭해 전체 지도가 한 번에 틀어진 현상</div>
-      </div>
-    </div>
-
-    <div class="case-card">
-      <p><span class="badge fix">해결 1 · Odom 언래핑 &amp; 물리 보정</span> Isaac Sim 바퀴 관절각의 <code>[-π, +π]</code> 경계 점프를 <code>atan2(sin(Δ), cos(Δ))</code>로 언래핑하고, 보조바퀴 마찰 <code>0.0</code> + 60Hz <code>/tf</code>·<code>/odom</code> 발행 + Ceres <code>HuberLoss</code> 적용.</p>
-      <p><span class="badge fix">해결 2 · 실제 사거리 &amp; Loop Closure 보수화</span> 라이다를 실제 Waffle Pi LDS-01 사거리(<code>3.5m</code>)로 제한하고, 탐색 반경을 <code>8.0m → 3.0m</code>, <code>response_fine: 0.78</code>로 보수화하여 오매칭 제거.</p>
-      <p style="margin-bottom:0"><span class="badge fix">해결 3 · IMU 진동 필터링</span> Cartographer IMU 융합 시 물리 엔진 진동으로 벽이 흐려지는 문제를 60Hz EMA 저역통과 필터(<code>--imu-filter 0.2</code>)로 개선하고, 한 바퀴 순회 후 깔끔한 Loop Closure 정합 확인.</p>
-    </div>
-
-    <div class="transition-arrow">
-      <strong>Phase 2 확장 배경 →</strong> 단일 로봇 자율주행 검증 이후, 물류센터 환경에서 다수의 로봇(4~6대)이 동시에 주행할 때 발생하는 좁은 통로 교착과 작업 배분 비효율을 해결하기 위해 <strong>다중 로봇 FMS</strong>로 확장했습니다.
-    </div>
-  </section>
-
-  <!-- PHASE 2: MULTI-ROBOT FMS & BENCHMARKS -->
-  <section id="phase2">
-    <div class="phase-header">
-      <span class="phase-pill purple">Phase 2</span>
-      <h2>다중 로봇 물류 관제(FMS) 알고리즘 구축 &amp; 정량 벤치마크</h2>
-    </div>
-
-    <div class="gbr-grid">
-      <div class="gbr-box">
-        <div class="gbr-title">구축 목표</div>
-        <p>관제 유무, 맵 구조(양방 vs 일방통행), 배차 정책(Greedy vs Hungarian), 교통관제(Zone Lock vs Space-Time vs CBS)가 <strong>처리량·대기시간·공차 주행·교착</strong>에 미치는 영향을 동일 시나리오에서 정량 비교하는 FMS 코어 구축.</p>
-      </div>
-      <div class="gbr-box build">
-        <div class="gbr-title">구현 내용</div>
-        <p>물리 충돌 차단이 있는 고속 <code>Sim2D</code> 위에서 4종 배차기(<code>task_dispatcher.py</code>), 4종 교통관제 + Wait-For Graph DFS 교착 탐지(<code>traffic_manager.py</code>), 2-레벨 CBS(<code>cbs_planner.py</code>) 구현.</p>
-      </div>
-      <div class="gbr-box result">
-        <div class="gbr-title">검증 결과</div>
-        <p>일방통행+Idle 대피로 <strong>처리량 2.4배·대기 -72%·교착 0회</strong>, Hungarian으로 <strong>공차 -23%</strong>, CBS로 <strong>공차 -52%·교착 -63%</strong> 달성 및 연산 시간 트레이드오프 실측.</p>
-      </div>
-    </div>
-
-    <!-- Quick Glossary for Phase 2 -->
-    <div class="case-card" style="margin-top:4px;">
-      <h3 style="margin-top:0">핵심 알고리즘 용어 정리</h3>
-      <div class="media-grid" style="margin:8px 0 0;">
-        <div>
-          <p style="margin-bottom:6px"><strong>1) 작업 할당 (MRTA · Multi-Robot Task Allocation)</strong></p>
-          <p style="font-size:0.86rem;margin-bottom:6px">• <strong>Greedy (<code>nearest</code> / <code>cost_based</code>):</strong> 주문이 들어온 순서대로 <em>당장 가장 가까운(또는 비용이 낮은)</em> 로봇에게 바로 배정하는 탐욕 방식. 빠르지만 주문이 동시에 몰리면 전체 이동 거리가 비효율적일 수 있음.</p>
-          <p style="font-size:0.86rem;margin-bottom:6px">• <strong>Hungarian (헝가리안 알고리즘):</strong> 대기 중인 모든 주문과 유휴 로봇의 <code>M×N</code> 비용 표를 한 번에 계산해 <strong>전체 로봇의 총 이동 비용이 최소</strong>가 되는 1:1 전역 최적 조합을 찾는 알고리즘.</p>
-          <p style="font-size:0.86rem;margin-bottom:0">• <strong>공차 주행 (Deadhead):</strong> 로봇이 화물을 싣지 않고 <em>빈 차로 상차지까지 이동하는 거리</em>. 낮을수록 물류 효율이 높음.</p>
-        </div>
-        <div>
-          <p style="margin-bottom:6px"><strong>2) 교통 관제 (MAPF · Multi-Agent Path Finding)</strong></p>
-          <p style="font-size:0.86rem;margin-bottom:6px">• <strong>Zone Lock (신호등):</strong> 통로·교차로에 "한 번에 1대만 진입" 잠금을 거는 방식. 연산은 초고속이나 양방통행에서 마주치면 교착(Deadlock)이 발생.</p>
-          <p style="font-size:0.86rem;margin-bottom:6px">• <strong>Space-Time A* (시공간 예약):</strong> 지도 좌표에 시간(<code>t</code>)을 더해 <em>"몇 초에 어느 노드를 지날지"</em> 예약하고, 후발 로봇이 선행 로봇의 예약표를 피해 우회하는 방식.</p>
-          <p style="font-size:0.86rem;margin-bottom:0">• <strong>CBS (Conflict-Based Search):</strong> 충돌 지점이 생기면 두 로봇에게 번갈아 양보 제약을 걸며 탐색(2-레벨)해 <strong>모두의 총 이동 거리가 최소가 되는 공동 경로</strong>를 찾는 전역 최적 알고리즘.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Algorithm Comparison Visual SVG -->
-    <div class="svg-wrap">
-      <svg viewBox="0 0 900 170" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Traffic Control Comparison">
-        <rect x="12" y="14" width="276" height="142" rx="10" fill="rgba(248,113,113,0.08)" stroke="#f87171" stroke-width="1.5" />
-        <text x="150" y="38" text-anchor="middle" fill="#f87171" font-size="12.5" font-weight="800">1. Zone Lock (신호등 방식)</text>
-        <text x="150" y="60" text-anchor="middle" fill="currentColor" font-size="11">앞 로봇이 통로를 점유하면 뒤 로봇은 정지 대기</text>
-        <text x="150" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">• 연산 초고속 (0.017 ms)</text>
-        <text x="150" y="102" text-anchor="middle" fill="#93a6c2" font-size="10.5">• 양방통행에서 마주치면 교착(Deadlock) 다발</text>
-        <text x="150" y="122" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">→ 일방통행 맵 결합 시 처리량 2.4배 급상승!</text>
-
-        <rect x="312" y="14" width="276" height="142" rx="10" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.5" />
-        <text x="450" y="38" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="800">2. Space-Time A* (시공간 예약)</text>
-        <text x="450" y="60" text-anchor="middle" fill="currentColor" font-size="11">선행 로봇의 (노드, 시간) 예약표를 피해 우회</text>
-        <text x="450" y="84" text-anchor="middle" fill="#93a6c2" font-size="10.5">• 연산 0.172 ms (빠름)</text>
-        <text x="450" y="102" text-anchor="middle" fill="#93a6c2" font-size="10.5">• 단점: 먼저 출발한 로봇이 길을 독점</text>
-        <text x="450" y="122" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">→ 후발 로봇이 크게 돌아 공차 주행 증가(193.7m)</text>
-
-        <rect x="612" y="14" width="276" height="142" rx="10" fill="rgba(52,211,153,0.10)" stroke="#34d399" stroke-width="1.8" />
-        <text x="750" y="38" text-anchor="middle" fill="#34d399" font-size="12.5" font-weight="800">3. 2-Level CBS (전역 공동 조율)</text>
-        <text x="750" y="60" text-anchor="middle" fill="currentColor" font-size="11">충돌 트리를 분기해 두 로봇 경로를 함께 최적화</text>
-        <text x="750" y="84" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">• 공차 주행 -52% (93.4m), 교착 -63%</text>
-        <text x="750" y="102" text-anchor="middle" fill="#93a6c2" font-size="10.5">• 단점: 연산 시간 2.710 ms (Zone Lock 대비 ~160배)</text>
-        <text x="750" y="122" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700">→ 대규모 실무: 일방통행 + Windowed/ECBS 결합</text>
-      </svg>
-    </div>
-
-    <h3>정량 벤치마크 요약 (100% 실측 결과)</h3>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>실험 단계</th><th>비교 대상 (Before → After)</th><th>핵심 수치 변화</th><th>엔지니어링 결론</th></tr>
-        </thead>
-        <tbody>
-          <tr class="hi">
-            <td><strong>Stage 1<br>인프라·교착</strong></td>
-            <td>양방통행 → <strong>일방통행 + Idle 대피</strong><br>(<code>nearest + zone_lock</code>, 3대 10건)</td>
-            <td>완료 <code>8/10 → 10/10</code> · 처리량 <span class="good">5.33 → 12.69/분 (2.4x)</span><br>대기 <span class="good">175.1s → 48.5s (-72%)</span> · 교착 <span class="good">37 → 0</span></td>
-            <td>알고리즘보다 <strong>일방통행 그래프 설계</strong>가 혼잡 해소에 가장 큰 효과</td>
-          </tr>
-          <tr>
-            <td><strong>Stage 2<br>배차(MRTA)</strong></td>
-            <td><code>cost_based</code>(Greedy) → <strong><code>hungarian</code></strong><br>(Batch Burst 20건, 5대)</td>
-            <td>공차 주행 <span class="accent">167.0m → 129.2m (-23%)</span><br>누적 대기 <span class="good">146.0s → 89.8s (-38%)</span> · 처리량 <code>13.18/분</code></td>
-            <td>주문이 몰릴수록 M×N 전역 매칭이 불필요한 공차 이동을 크게 절감</td>
-          </tr>
-          <tr class="hi">
-            <td><strong>Stage 3<br>경로(MAPF)</strong></td>
-            <td><code>space_time</code> → <strong>2-Level <code>cbs</code></strong><br>(양방통행 5대, 60s)</td>
-            <td>공차 <span class="accent">193.7m → 93.4m (-52%)</span> · 교착 <span class="good">83 → 31 (-63%)</span><br>계획 시간 <span class="warn-t">0.172ms → 2.710ms</span> (<code>zone_lock</code> 0.017ms)</td>
-            <td>경로 품질과 연산 시간의 명확한 트레이드오프 확인</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="bars">
-      <div class="bar-row">
-        <span>양방통행 누적 대기</span>
-        <div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--red)"></div></div>
-        <span>175.1s (8/10)</span>
-      </div>
-      <div class="bar-row">
-        <span>일방통행 + Idle 대피</span>
-        <div class="bar-track"><div class="bar-fill" style="width:27.7%;background:var(--green)"></div></div>
-        <span class="good">48.5s (-72%)</span>
-      </div>
-      <div class="bar-row">
-        <span>Space-Time 공차 주행</span>
-        <div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--warn)"></div></div>
-        <span>193.7m</span>
-      </div>
-      <div class="bar-row">
-        <span>2-Level CBS 공차 주행</span>
-        <div class="bar-track"><div class="bar-fill" style="width:48.2%;background:var(--blue)"></div></div>
-        <span class="accent">93.4m (-52%)</span>
-      </div>
-    </div>
-
-    <div class="transition-arrow">
-      <strong>다음 단계로의 문제의식 →</strong> 2D 벤치마크로 알고리즘 효과는 검증했지만, 실제 물류센터처럼 <em>좁은 랙 통로(1.15m), 산업용 AMR 물리 거동, 관제실 모니터링 UI, 표준 프로토콜(VDA 5050)</em>까지 갖춘 3D 환경에서 어떤 새로운 엣지케이스가 터지는지 확인하기 위해 <strong>Phase 3</strong>로 넘어갔습니다.
-    </div>
-  </section>
-
-  <!-- PHASE 3: REALISTIC 3D WAREHOUSE & CONTROL ROOM -->
-  <section id="phase3">
-    <div class="phase-header">
-      <span class="phase-pill warn">Phase 3</span>
-      <h2>리얼 3D 물류창고 · 실무형 관제실 UI · VDA 5050 v2.0 구현</h2>
-    </div>
-
-    <div class="gbr-grid">
-      <div class="gbr-box">
-        <div class="gbr-title">구축 목표</div>
-        <p>2D와 동일한 FMS 서버를 그대로 유지한 채, <strong>좁은 단일 차선 3단 랙 창고 + 산업용 Lift AMR + 실시간 웹 관제 대시보드 + VDA 5050 v2.0 통신 규격</strong>을 구축해 실무 운영 환경을 재현.</p>
-      </div>
-      <div class="gbr-box build">
-        <div class="gbr-title">구현 내용</div>
-        <p>로컬 USD 생성기(<code>warehouse_props.py</code>, <code>amr_builder.py</code>)로 3D 창고·바닥 일방통행 화살표·동적 입고 화물 슬롯·로봇별 고유색 3D 경로선을 구현하고, 2D 대시보드(<code>dashboard/index.html</code>)와 1:1 동기화.</p>
-      </div>
-      <div class="gbr-box result">
-        <div class="gbr-title">검증 결과</div>
-        <p>3D와 2D에서 주문 화물 생성·상차·배달·경로·VDA 5050 JSON을 실시간 관제 가능하게 완성했으며, 운영 중 발견한 <strong>막다른 충전소 영구 교착과 긴급 주문 지연</strong>을 즉시 해결.</p>
-      </div>
-    </div>
-
-    <div class="media-grid">
-      <div class="media-card full">
-        <img class="media-img" src="images/isaacsim_warehouse.png" alt="Isaac Sim 3D Realistic Fulfillment Center" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>Isaac Sim 6.2 3D 리얼 물류창고:</strong> 3단 파렛트 랙(통로 폭 ~1.15m), 바닥 일방통행 시안 화살표, 입고대 대기 화물·상태 비콘, 로봇별 고유색 3D 예정 경로선 (클릭하여 확대)</div>
-      </div>
-    </div>
-
-    <h3>3D 운영 중 직접 발견한 엣지케이스 트러블슈팅</h3>
-    <div class="media-grid">
-      <div class="media-card">
-        <img class="media-img" src="images/deadlock_c2_before.png" alt="Dead-end charger C2 deadlock" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>Before (실제 발견한 교착):</strong> 막다른 충전소 <code>C2</code>의 <code>R4</code>와 교차로 <code>W_MID</code>의 <code>R2</code>가 마주 보고 4대 연쇄 정지</div>
-      </div>
-      <div class="media-card" style="justify-content:center;padding:18px;">
-        <h3 style="margin-top:0">해결 ① Smart Yield (비킬 수 있는 로봇 우선 양보)</h3>
-        <p><span class="badge prob">원인</span> 기존 WFG 교착 해소가 단순히 ID가 큰 로봇(<code>max(cyc)</code> → <code>R4</code>)에게만 양보를 지시했으나, 막다른 충전소 안의 <code>R4</code>는 비킬 빈 노드가 없어 무한 대기.</p>
-        <p><span class="badge fix">해결</span> 사이클 내 모든 로봇 중 <strong>실제 빈 인접 노드를 가진 교차로 쪽 로봇(<code>R2</code>)을 우선 선택해 옆 노드로 비켜서게 하는 Smart Yield</strong> + 점유 충전소 중복 배정 차단.</p>
-        <h3 style="margin-top:12px">해결 ② 긴급 주문 즉시 선점 (Urgent Preemption)</h3>
-        <p style="margin-bottom:0"><span class="badge fix">해결</span> <code>urgency_bonus</code>를 <code>-12 → -60</code>으로 강화하고, 아직 빈 차(<code>TO_PICKUP</code>)로 일반 주문을 받으러 가던 가장 가까운 로봇을 <strong>즉시 긴급 주문으로 전환</strong>하도록 구현.</p>
-      </div>
-    </div>
-
-    <div class="transition-arrow">
-      <strong>다음 단계로의 문제의식 →</strong> 여기까지 3D 창고와 관제실은 그럴듯하게 돌아갔지만, 로봇 위치가 시뮬레이터의 <strong>정답 좌표(Ground Truth)</strong>였습니다. <em>“센서 기반 SLAM과 AMCL을 연동해야 Isaac Sim 물리 시뮬레이터를 쓴 진짜 의미가 있다”</em>는 결론으로 최종 <strong>Phase 4</strong>를 구현했습니다.
-    </div>
-  </section>
-
-  <!-- PHASE 4: 3D SLAM + MULTI-ROBOT AMCL CLOSED-LOOP -->
-  <section id="phase4">
-    <div class="phase-header">
-      <span class="phase-pill green">Phase 4 · Final Integration</span>
-      <h2>3D 창고 SLAM 매핑 + 다중 로봇 AMCL 폐루프 통합</h2>
-    </div>
-
-    <div class="gbr-grid">
-      <div class="gbr-box">
-        <div class="gbr-title">구축 목표</div>
-        <p>정답 좌표(GT)를 제어 루프에서 완전히 제거하고, <strong>① RTX 2D LiDAR로 3D 창고 지도를 SLAM으로 직접 생성 → ② 다중 로봇이 노이즈 휠 오도메트리 + AMCL 추정 위치만으로 FMS 관제 주행</strong>하는 실무 표준 2단계 구조 완성.</p>
-      </div>
-      <div class="gbr-box build">
-        <div class="gbr-title">구현 내용</div>
-        <p>AMR에 360° RTX 2D LiDAR(<code>z=0.58m</code>)와 60Hz 노이즈 휠 오도메트리 장착, <code>run_warehouse_slam.sh --auto</code>로 지도 저장 후 <code>amcl_fleet_launch.py</code>(공유 <code>map_server</code> + 로봇별 <code>nav2_amcl</code>)와 FMS 연동.</p>
-      </div>
-      <div class="gbr-box result">
-        <div class="gbr-title">검증 결과</div>
-        <p>실제 3D 창고 지도(<code>411×283 @ 0.05m</code>) 생성 완료. 3대 다중 AMR이 230초+ 연속 주행 동안 <strong>평균 AMCL 오차 2.8~3.7cm · 근접 경고 0건</strong>으로 안정적인 폐루프 배달 수행.</p>
-      </div>
-    </div>
-
-    <!-- Phase 4 Closed-Loop SVG -->
-    <div class="svg-wrap">
-      <svg viewBox="0 0 900 140" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SLAM to Multi-Robot AMCL Closed Loop">
-        <defs>
-          <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
-          </marker>
-        </defs>
-        <rect x="12" y="20" width="235" height="98" rx="10" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.6" />
-        <text x="129" y="45" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="800">Step 1 · 사전 매핑 (1회)</text>
-        <text x="129" y="67" text-anchor="middle" fill="currentColor" font-size="11">AMR 1대 RTX LiDAR + Odom</text>
-        <text x="129" y="86" text-anchor="middle" fill="#93a6c2" font-size="10.5">slam_toolbox 17-waypoint 순회</text>
-        <text x="129" y="105" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">→ warehouse_realistic.pgm</text>
-
-        <rect x="288" y="20" width="270" height="98" rx="10" fill="rgba(52,211,153,0.12)" stroke="#34d399" stroke-width="1.8" />
-        <text x="423" y="45" text-anchor="middle" fill="#34d399" font-size="12" font-weight="800">Step 2 · 다중 로봇 AMCL 추정</text>
-        <text x="423" y="67" text-anchor="middle" fill="currentColor" font-size="11">공유 /map + 로봇별 /robot_i/scan</text>
-        <text x="423" y="86" text-anchor="middle" fill="#93a6c2" font-size="10.5">nav2_amcl (TRANSIENT_LOCAL) + 60Hz Odom</text>
-        <text x="423" y="105" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">→ /robot_i/amcl_pose (추정 위치)</text>
-
-        <rect x="600" y="20" width="286" height="98" rx="10" fill="rgba(167,139,250,0.12)" stroke="#a78bfa" stroke-width="1.8" />
-        <text x="743" y="45" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="800">Step 3 · FMS 폐루프 제어 &amp; 계측</text>
-        <text x="743" y="67" text-anchor="middle" fill="currentColor" font-size="11">추정 위치만으로 배차·경로·cmd_vel 제어</text>
-        <text x="743" y="86" text-anchor="middle" fill="#fbbf24" font-size="10.5">GT(/gt_pose)는 |AMCL-GT| 오차 계산 전용</text>
-        <text x="743" y="105" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">→ 대시보드 실시간 AMCL 오차(cm) 표시</text>
-
-        <line x1="247" y1="69" x2="286" y2="69" stroke="#34d399" stroke-width="2.2" marker-end="url(#arr4)" />
-        <line x1="558" y1="69" x2="598" y2="69" stroke="#34d399" stroke-width="2.2" marker-end="url(#arr4)" />
-      </svg>
-    </div>
-
-    <h3>시뮬레이션 시연 영상 &amp; 생성 결과</h3>
-    <div class="media-grid">
-      <div class="media-card">
-        <video class="media-video" controls playsinline muted preload="metadata" src="images/map_drawing.mp4"></video>
-        <div class="caption"><strong>영상 ①:</strong> Isaac Sim 3D 창고에서 AMR이 RTX LiDAR로 주행하며 RViz2에 실시간으로 SLAM 지도를 그리는 과정 (<code>map_drawing.mp4</code>)</div>
-      </div>
-      <div class="media-card">
-        <img class="media-img" src="images/warehouse_slam_map.png" alt="Generated Warehouse SLAM Occupancy Grid Map" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>결과 지도:</strong> <code>slam_toolbox</code>로 저장된 <code>warehouse_realistic.pgm</code> (411×283 @ 0.05m, 4개 랙 블록·외벽·컨베이어 윤곽 반영)</div>
-      </div>
-      <div class="media-card full">
-        <video class="media-video" controls playsinline muted preload="metadata" src="images/test_video.mp4"></video>
-        <div class="caption"><strong>영상 ②:</strong> 저장된 SLAM 지도 위에서 다중 AMR이 AMCL 자기위치 추정으로 관제 명령을 수행하는 Isaac Sim 3D 시뮬레이션 주행 영상 (<code>test_video.mp4</code>)</div>
-      </div>
-    </div>
-
-    <h3>실시간 관제 대시보드 — AMCL 오차 계측 &amp; VDA 5050 패킷 검증</h3>
-    <div class="media-grid">
-      <div class="media-card">
-        <img class="media-img" src="images/web_dashboard1.png" alt="Control Room Dashboard with Live AMCL Error and Order Queue" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>대시보드 ① (219.7s 시점):</strong> 상단 <code>Loc: AMCL (LiDAR) · 평균 오차 5.7cm</code>, 5건 완료, 근접 경고 0, 주문 큐 실시간 상태</div>
-      </div>
-      <div class="media-card">
-        <img class="media-img" src="images/webdashboard2.png" alt="Control Room Dashboard with VDA 5050 Base/Horizon JSON" onclick="openLightbox(this.src)" />
-        <div class="caption"><strong>대시보드 ② (234.3s 시점):</strong> <code>평균 오차 3.7cm</code> (R1 2.4cm · R2 4.7cm · R3 4.1cm), 우측 하단 VDA 5050 v2.0 <code>Base/Horizon</code> JSON 패킷 실시간 확인</div>
-      </div>
-    </div>
-
-    <h3>Phase 4에서 해결한 물리·센서 통합 트러블슈팅 3종</h3>
-    <div class="case-card">
-      <p><span class="badge fix">1. RTX LiDAR 0 스캔 원인 규명</span> LiDAR 장착 높이(<code>z=0.15m</code>)가 AMR 금속 상판(<code>lift_deck</code>, <code>0.1375~0.1725m</code>) 내부에 파묻혀 레이저가 밖으로 나가지 못한 물리 간섭과 중복 <code>UsdPhysics.Scene</code>을 제거 → <code>z=0.58m</code> 상부 배치로 360° 무가림 스캔(345/360 히트) 확보.</p>
-      <p><span class="badge fix">2. AMCL 초기 포즈 QoS 정합</span> <code>nav2_amcl</code>이 기동 시 1회 발행하는 초기 포즈(<code>TRANSIENT_LOCAL</code>)를 FMS가 기본 <code>VOLATILE</code> QoS로 놓치던 문제를 <code>TRANSIENT_LOCAL</code> 구독으로 해결.</p>
-      <p style="margin-bottom:0"><span class="badge fix">3. 좁은 통로 지그재그 주행 튜닝</span> 18kg 물리 차체 + AMCL 3~5cm 미세 오차로 인한 좌우 오버슈트를 <code>kp_ang 2.2→1.2</code>, <code>max_angular 1.6→0.95</code>, 데드밴드 <code>2.5°</code>, <code>turn_in_place 52°</code>, <code>goal_tol 0.28m</code>로 튜닝해 직진성 대폭 개선.</p>
-    </div>
-  </section>
-
-  <!-- LIMITATIONS & ROADMAP -->
-  <section id="roadmap">
-    <div class="phase-header">
-      <span class="phase-pill">Next Steps</span>
-      <h2>현재 한계점 및 실무 확장 계획</h2>
-    </div>
-    <div class="callout warn">
-      <strong>현재 한계:</strong> 중앙 FMS가 그래프 노드 간 차동 구동 제어기(<code>Go-to-Goal</code>)로 직접 <code>cmd_vel</code>을 하달하므로, 통로 내 비정형 장애물(예: 갑자기 끼어드는 작업자)을 스스로 회피하는 로컬 경로 생성은 단순 정지 수준입니다.
-    </div>
-    <ul>
-      <li><strong>로봇별 Nav2 Local Planner 연동:</strong> 중앙 FMS는 VDA 5050 <code>Base/Horizon</code> 노드 시퀀스만 MQTT 브로커로 하달하고, 각 AMR의 <code>Nav2 (MPPI/DWB)</code>가 LiDAR Costmap으로 로컬 회피와 정밀 도킹을 전담하는 분산 구조로 확장.</li>
-      <li><strong>대규모 플릿 스케일링:</strong> 20~100대 규모에서도 실시간 계획 시간을 유지하도록 순수 CBS를 <strong>Windowed CBS / ECBS</strong>로 확장.</li>
-    </ul>
-  </section>
-</main>
-
-<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
-  <img id="lightboxImg" src="" alt="Expanded Screenshot" />
-</div>
-
-<script>
-function toggleTheme() {
-  const html = document.documentElement;
-  const isDark = html.getAttribute('data-theme') === 'dark';
-  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
-  document.getElementById('themeBtn').textContent = isDark ? '다크 모드로 전환' : '라이트 모드로 전환';
-}
-function openLightbox(src) {
-  document.getElementById('lightboxImg').src = src;
-  document.getElementById('lightbox').classList.add('open');
-}
-</script>
+  <script>
+    document.querySelectorAll('.figure-card img').forEach(img => {
+      img.addEventListener('click', () => {
+        document.getElementById('lightbox-img').src = img.src;
+        document.getElementById('lightbox').classList.add('open');
+      });
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') document.getElementById('lightbox').classList.remove('open');
+    });
+  </script>
 </body>
 </html>
