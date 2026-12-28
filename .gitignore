@@ -8,6 +8,7 @@ __pycache__/
 screenshot/
 
 # Personal study & interview prep notes (keep public portfolio in docs/index.html clean)
+docs/STUDY_MASTER_GUIDE.html
 docs/fms_study_guide.html
 docs/vda5050_guide.html
 docs/FMS_STUDY_GUIDE.md

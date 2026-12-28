@@ -48,6 +48,16 @@ def quat_to_yaw(q) -> float:
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
+def _point_to_segment_dist(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
+    """Perpendicular distance (Cross-Track Error) from (px, py) to segment (x1,y1)-(x2,y2)."""
+    dx, dy = x2 - x1, y2 - y1
+    seg_sq = dx * dx + dy * dy
+    if seg_sq < 1e-9:
+        return math.hypot(px - x1, py - y1)
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / seg_sq))
+    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
 @dataclass
 class RobotAgent:
     robot_id: str
@@ -82,6 +92,16 @@ class RobotAgent:
     map_to_odom_dyaw: float = 0.0
     amcl_updates: int = 0
     loc_err_cm: float | None = None
+    amcl_std_cm: float | None = None
+    # Abnormal driving Watchdog (Cross-Track Error, Stuck/Wheel-Slip, AMCL uncertainty)
+    cte_cm: float = 0.0
+    off_track_since: float | None = None
+    progress_xy: tuple[float, float] | None = None
+    progress_t: float | None = None
+    watchdog_alert: str | None = None  # None | OFF_TRACK | STUCK | AMCL_UNCERTAIN
+    # VDA 5050 MQTT connection & onboard state telemetry
+    mqtt_conn: str = "ROS2"          # ONLINE | OFFLINE | CONNECTIONBROKEN | ROS2
+    mqtt_last_node_id: str | None = None
 
 
 class WarehouseFMSNode(Node):
@@ -100,10 +120,18 @@ class WarehouseFMSNode(Node):
         benchmark_timeout: float,
         http_port: int,
         localization: str = "gt",
+        vda_mqtt: bool = False,
+        mqtt_host: str = "localhost",
+        mqtt_port: int = 1883,
     ) -> None:
         super().__init__("warehouse_fms_server")
         self.graph = graph
         self.localization = localization
+        self.vda_mqtt = vda_mqtt
+        self.mqtt_host = mqtt_host
+        self.mqtt_port = mqtt_port
+        self.mqtt_client = None
+        self.mqtt_connected = False
         self.dispatcher = TaskDispatcher(graph, policy=dispatch_policy)
         self.traffic = TrafficManager(graph, policy=traffic_policy)
         self.max_linear = max_linear
@@ -149,7 +177,16 @@ class WarehouseFMSNode(Node):
             self.robots[rid] = agent
             self.traffic.occupy_node(rid, start_node)
 
-            if self.localization == "amcl":
+            if self.vda_mqtt:
+                # In VDA 5050 MQTT mode, FMS receives robot poses/state via MQTT (not ROS /pose)
+                # Keep /gt_pose subscription strictly for live AMCL error telemetry!
+                self.create_subscription(
+                    PoseStamped,
+                    f"/{rid}/gt_pose",
+                    lambda msg, r=rid: self._gt_cb(r, msg),
+                    10,
+                )
+            elif self.localization == "amcl":
                 amcl_qos = QoSProfile(
                     depth=10,
                     reliability=ReliabilityPolicy.RELIABLE,
@@ -205,6 +242,10 @@ class WarehouseFMSNode(Node):
             f"traffic={traffic_policy}, benchmark={benchmark_mode}"
         )
 
+        # Optional VDA 5050 MQTT Master Client
+        if self.vda_mqtt:
+            self._init_mqtt_master()
+
         # Control loop at 15 Hz
         self._last_tick = time.monotonic()
         self.create_timer(1.0 / 15.0, self._control_tick)
@@ -239,6 +280,10 @@ class WarehouseFMSNode(Node):
             r.x, r.y, r.yaw = ax, ay, ayaw
             r.pose_received = True
             r.amcl_updates += 1
+            cov = msg.pose.covariance
+            if len(cov) >= 8:
+                var_xy = max(0.0, float(cov[0])) + max(0.0, float(cov[7]))
+                r.amcl_std_cm = round(math.sqrt(var_xy) * 100.0, 1)
             if r.odom_received:
                 dyaw = math.atan2(math.sin(ayaw - r.odom_yaw), math.cos(ayaw - r.odom_yaw))
                 c, s = math.cos(dyaw), math.sin(dyaw)
@@ -279,8 +324,87 @@ class WarehouseFMSNode(Node):
         with self._lock:
             self.dynamic_obstacle = (float(msg.pose.position.x), float(msg.pose.position.y))
 
+    def _init_mqtt_master(self) -> None:
+        import paho.mqtt.client as mqtt
+
+        if hasattr(mqtt, "CallbackAPIVersion"):
+            cli = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="warehouse_fms_master")
+        else:
+            cli = mqtt.Client(client_id="warehouse_fms_master")
+
+        state_wild = VDA5050Builder.topic("+", "state")
+        conn_wild = VDA5050Builder.topic("+", "connection")
+
+        def on_connect(client, userdata, flags, reason_code, properties=None):
+            self.mqtt_connected = True
+            client.subscribe([(state_wild, 0), (conn_wild, 1)])
+            self._log(f"[MQTT] Master connected to {self.mqtt_host}:{self.mqtt_port} (sub: {state_wild}, {conn_wild})")
+
+        def on_disconnect(client, userdata, *args):
+            self.mqtt_connected = False
+
+        def on_message(client, userdata, msg):
+            parts = msg.topic.split("/")
+            if len(parts) < 5:
+                return
+            rid, channel = parts[3], parts[4]
+            if rid not in self.robots:
+                return
+            try:
+                payload = json.loads(msg.payload.decode("utf-8"))
+            except Exception:
+                return
+            with self._lock:
+                r = self.robots[rid]
+                if channel == "state":
+                    pos = payload.get("agvPosition", {})
+                    if pos.get("positionInitialized", True):
+                        r.x = float(pos.get("x", r.x))
+                        r.y = float(pos.get("y", r.y))
+                        r.yaw = float(pos.get("theta", r.yaw))
+                        r.pose_received = True
+                    if "localizationStdCm" in pos:
+                        r.amcl_std_cm = float(pos["localizationStdCm"])
+                    r.mqtt_last_node_id = str(payload.get("lastNodeId", r.current_node))
+                    self.vda_last_states[rid] = payload
+                    if r.gt_received:
+                        r.loc_err_cm = round(math.hypot(r.x - r.gt_x, r.y - r.gt_y) * 100.0, 1)
+                elif channel == "connection":
+                    cstate = str(payload.get("connectionState", "UNKNOWN"))
+                    prev = r.mqtt_conn
+                    r.mqtt_conn = cstate
+                    if cstate == "CONNECTIONBROKEN" and not r.fault:
+                        r.fault = True
+                        r.state = "FAULT"
+                        r.path.clear()
+                        r.active_edge_target = None
+                        self.traffic.clear_robot(rid)
+                        self.traffic.occupy_node(rid, r.current_node)
+                        if r.order_id:
+                            for o in self.orders:
+                                if o.order_id == r.order_id and o.status != "DONE":
+                                    o.status = "PENDING"
+                                    o.assigned_robot = None
+                                    break
+                            r.order_id = None
+                        self._log(f"⚠️ MQTT LWT CONNECTIONBROKEN: {rid} -> FAULT (node {r.current_node} blocked)")
+                    elif cstate == "ONLINE" and prev != "ONLINE":
+                        self._log(f"[MQTT] {rid} connectionState -> ONLINE")
+
+        cli.on_connect = on_connect
+        cli.on_disconnect = on_disconnect
+        cli.on_message = on_message
+        cli.connect(self.mqtt_host, self.mqtt_port, keepalive=15)
+        cli.loop_start()
+        self.mqtt_client = cli
+
     def _emit_vda_order(self, r: RobotAgent, final_action: str | None = None) -> None:
-        seq = [r.current_node] + [n for n in r.path if n != r.current_node]
+        seq = [r.current_node]
+        if r.active_edge_target and r.active_edge_target != r.current_node:
+            seq.append(r.active_edge_target)
+        for n in r.path:
+            if n != seq[-1]:
+                seq.append(n)
         if not seq:
             return
         # Base (released) = current + next granted node; Horizon = remaining planned path
@@ -295,9 +419,12 @@ class WarehouseFMSNode(Node):
             final_action=final_action,
         )
         self.vda_last_orders[r.robot_id] = payload
+        raw_json = json.dumps(payload)
         msg = String()
-        msg.data = json.dumps(payload)
+        msg.data = raw_json
         self.vda_order_pubs[r.robot_id].publish(msg)
+        if self.vda_mqtt and self.mqtt_client is not None:
+            self.mqtt_client.publish(VDA5050Builder.topic(r.robot_id, "order"), payload=raw_json, qos=1)
 
     def add_order(
         self,
@@ -350,7 +477,19 @@ class WarehouseFMSNode(Node):
                 self._log(f"{robot_id} FAULT injected at {r.current_node} (node blocked)")
             else:
                 r.state = "IDLE"
+                r.watchdog_alert = None
+                r.off_track_since = None
+                r.progress_xy = None
+                r.progress_t = None
                 self._log(f"{robot_id} recovered -> IDLE")
+            if self.vda_mqtt and self.mqtt_client is not None:
+                ia_type = "stopPause" if r.fault else "startPause"
+                ia_payload = self.vda.build_instant_action(robot_id, ia_type)
+                self.mqtt_client.publish(
+                    VDA5050Builder.topic(robot_id, "instantActions"),
+                    payload=json.dumps(ia_payload),
+                    qos=1,
+                )
             return r.fault
 
     def _blocked_nodes(self) -> set[str]:
@@ -399,6 +538,8 @@ class WarehouseFMSNode(Node):
         return None
 
     def _publish_cmd(self, robot_id: str, vx: float, wz: float) -> None:
+        if self.vda_mqtt:
+            return  # In VDA 5050 MQTT mode, on-robot agent publishes /cmd_vel!
         msg = Twist()
         msg.linear.x = float(vx)
         msg.angular.z = float(wz)
@@ -610,6 +751,9 @@ class WarehouseFMSNode(Node):
                     if self.traffic.request_step(r.robot_id, r.current_node, nxt):
                         r.active_edge_target = nxt
                         r.wait_started = None
+                        if self.vda_mqtt:
+                            act = "pick" if r.state == "TO_PICKUP" else ("drop" if r.state == "TO_DROPOFF" else None)
+                            self._emit_vda_order(r, final_action=act)
                     else:
                         # Waiting for traffic clearance
                         r.total_wait_sec += dt
@@ -627,11 +771,16 @@ class WarehouseFMSNode(Node):
                         self._publish_cmd(r.robot_id, 0.0, 0.0)
                         continue
 
-                # Drive toward active_edge_target (with local dynamic-obstacle safety stop!)
+                # Drive toward active_edge_target (in VDA MQTT mode, on-robot agent drives & reports arrival!)
                 tgt_node = self.graph.nodes[r.active_edge_target]
-                vx, wz, reached = compute_go_to_goal(
-                    r.x, r.y, r.yaw, tgt_node.x, tgt_node.y, max_linear=self.max_linear
-                )
+                if self.vda_mqtt:
+                    dist_tgt = math.hypot(tgt_node.x - r.x, tgt_node.y - r.y)
+                    reached = (r.mqtt_last_node_id == r.active_edge_target) or (dist_tgt <= 0.30)
+                    vx, wz = (0.0, 0.0) if reached else (self.max_linear * 0.7, 0.0)
+                else:
+                    vx, wz, reached = compute_go_to_goal(
+                        r.x, r.y, r.yaw, tgt_node.x, tgt_node.y, max_linear=self.max_linear
+                    )
                 if not reached and self.dynamic_obstacle is not None:
                     ox, oy = self.dynamic_obstacle
                     d_obs = math.hypot(ox - r.x, oy - r.y)
@@ -653,11 +802,68 @@ class WarehouseFMSNode(Node):
                         r.deadhead_m += self.graph.distance(prev_node, r.active_edge_target)
                     r.current_node = r.active_edge_target
                     r.active_edge_target = None
+                    r.cte_cm = 0.0
+                    r.off_track_since = None
+                    r.progress_xy = None
+                    r.progress_t = None
+                    if r.watchdog_alert in ("OFF_TRACK", "STUCK"):
+                        r.watchdog_alert = None
                     if r.path and r.path[0] == r.current_node:
                         r.path.pop(0)
                     self.traffic.release_edge_and_prev(r.robot_id, prev_node, r.current_node)
                     self._publish_cmd(r.robot_id, 0.0, 0.0)
                 else:
+                    # Watchdog 1: Cross-Track Error (perpendicular deviation from active corridor edge)
+                    src_node = self.graph.nodes[r.current_node]
+                    cte_m = _point_to_segment_dist(r.x, r.y, src_node.x, src_node.y, tgt_node.x, tgt_node.y)
+                    r.cte_cm = round(cte_m * 100.0, 1)
+                    if cte_m > 0.55:
+                        if r.off_track_since is None:
+                            r.off_track_since = self.sim_elapsed
+                        elif (self.sim_elapsed - r.off_track_since) > 1.5 and r.watchdog_alert != "OFF_TRACK":
+                            r.watchdog_alert = "OFF_TRACK"
+                            self._log(f"⚠️ WATCHDOG OFF_TRACK: {r.robot_id} deviated {r.cte_cm:.1f}cm from {r.current_node}->{r.active_edge_target}")
+                    else:
+                        r.off_track_since = None
+                        if r.watchdog_alert == "OFF_TRACK":
+                            r.watchdog_alert = None
+
+                    # Watchdog 2: AMCL Covariance (localization uncertainty > 35cm std)
+                    if r.amcl_std_cm is not None and r.amcl_std_cm > 35.0:
+                        if r.watchdog_alert != "AMCL_UNCERTAIN":
+                            r.watchdog_alert = "AMCL_UNCERTAIN"
+                            self._log(f"⚠️ WATCHDOG AMCL_UNCERTAIN: {r.robot_id} std={r.amcl_std_cm:.1f}cm")
+                    elif r.watchdog_alert == "AMCL_UNCERTAIN" and (r.amcl_std_cm is None or r.amcl_std_cm <= 28.0):
+                        r.watchdog_alert = None
+
+                    # Watchdog 3: Stuck / Wheel-Slip Detection (<8cm net progress over 6.0s while commanded)
+                    if r.progress_xy is None or r.progress_t is None:
+                        r.progress_xy = (r.x, r.y)
+                        r.progress_t = self.sim_elapsed
+                    else:
+                        moved = math.hypot(r.x - r.progress_xy[0], r.y - r.progress_xy[1])
+                        if moved >= 0.08:
+                            r.progress_xy = (r.x, r.y)
+                            r.progress_t = self.sim_elapsed
+                        elif (self.sim_elapsed - r.progress_t) > 6.0 and not r.fault:
+                            r.watchdog_alert = "STUCK"
+                            r.fault = True
+                            r.state = "FAULT"
+                            r.active_edge_target = None
+                            r.path.clear()
+                            self.traffic.clear_robot(r.robot_id)
+                            self.traffic.occupy_node(r.robot_id, r.current_node)
+                            self._publish_cmd(r.robot_id, 0.0, 0.0)
+                            if self.vda_mqtt and self.mqtt_client is not None:
+                                ia = self.vda.build_instant_action(r.robot_id, "stopPause")
+                                self.mqtt_client.publish(
+                                    VDA5050Builder.topic(r.robot_id, "instantActions"),
+                                    payload=json.dumps(ia),
+                                    qos=1,
+                                )
+                            self._log(f"🛑 WATCHDOG STUCK: {r.robot_id} <8cm progress in 6.0s -> auto E-Stop (FAULT)")
+                            continue
+
                     # Drain battery proportionally to movement
                     r.battery = max(5.0, r.battery - (0.35 + 0.45 * abs(vx)) * dt)
                     self._publish_cmd(r.robot_id, vx, wz)
@@ -835,6 +1041,9 @@ class WarehouseFMSNode(Node):
             "traffic_policy": self.traffic.policy,
             "localization_mode": self.localization,
             "avg_loc_err_cm": avg_loc_err_cm,
+            "vda_transport": "mqtt" if self.vda_mqtt else "ros2",
+            "mqtt_connected": self.mqtt_connected,
+            "mqtt_port": self.mqtt_port,
             "num_robots": len(self.robots),
             "orders_total": len(self.orders),
             "orders_completed": len(completed),
@@ -927,7 +1136,11 @@ class WarehouseFMSNode(Node):
                         "wait_sec": round(r.total_wait_sec, 1),
                         "deadhead_m": round(r.deadhead_m, 1),
                         "loc_err_cm": r.loc_err_cm,
+                        "amcl_std_cm": r.amcl_std_cm,
+                        "cte_cm": r.cte_cm,
+                        "watchdog_alert": r.watchdog_alert,
                         "amcl_updates": r.amcl_updates,
+                        "mqtt_conn": r.mqtt_conn,
                         "fault": r.fault,
                     }
                     for r in self.robots.values()
@@ -1044,6 +1257,9 @@ def main() -> None:
     parser.add_argument("--timeout", type=float, default=180.0, help="Benchmark timeout [s]")
     parser.add_argument("--port", type=int, default=8080, help="Web dashboard HTTP port (0 to disable)")
     parser.add_argument("--localization", default="gt", choices=("gt", "amcl"), help="Pose source: gt or amcl (sensor-based)")
+    parser.add_argument("--vda-mqtt", action="store_true", help="Enable decentralized VDA 5050 v2.0 control over MQTT broker")
+    parser.add_argument("--mqtt-host", default="localhost", help="MQTT broker hostname (default: localhost)")
+    parser.add_argument("--mqtt-port", type=int, default=1883, help="MQTT broker port (default: 1883)")
     args = parser.parse_args()
 
     graph = WarehouseGraph(args.config)
@@ -1062,6 +1278,9 @@ def main() -> None:
         benchmark_timeout=args.timeout,
         http_port=0 if args.benchmark else args.port,
         localization=args.localization,
+        vda_mqtt=args.vda_mqtt,
+        mqtt_host=args.mqtt_host,
+        mqtt_port=args.mqtt_port,
     )
 
     try:

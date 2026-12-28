@@ -49,6 +49,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--realistic", action="store_true", help="Build full 3D realistic warehouse props")
     parser.add_argument("--robot-usd", default=str(DEFAULT_WAFFLE_USD))
     parser.add_argument("--dynamic-obstacle", action="store_true", help="Spawn patrolling warehouse worker obstacle")
+    parser.add_argument("--unexpected-box", action="store_true", help="Spawn unmapped cargo crate on aisle edge to test Nav2 LiDAR obstacle avoidance")
     parser.add_argument("--sensors", action="store_true", help="Enable RTX 2D LiDAR (/scan) + noisy wheel odom + /clock for SLAM/AMCL")
     parser.add_argument("--slam-map", action="store_true", help="Single-robot SLAM mapping mode (/scan, /odom, /cmd_vel, odom->base_footprint)")
     parser.add_argument("--odom-noise", default="low", choices=("off", "low", "high"), help="Wheel odometry noise preset")
@@ -226,6 +227,11 @@ def main() -> None:
         else:
             _add_box(stage, "/World/Warehouse/DynamicWorker", (10.0, 7.0, 0.55), (0.55, 0.55, 1.1), (0.92, 0.22, 0.22), collide=True)
             dyn_prim = stage.GetPrimAtPath("/World/Warehouse/DynamicWorker")
+
+    # Optional unmapped unexpected cargo crate (NOT in saved SLAM map -> tests real-time Nav2 LiDAR Costmap avoidance!)
+    if args.unexpected_box:
+        _add_box(stage, "/World/Warehouse/UnexpectedCrate", (7.6, 1.45, 0.42), (0.44, 0.44, 0.84), (0.98, 0.42, 0.08), collide=True)
+        print("[isaac_fleet] Spawned unmapped UnexpectedCrate at (7.6, 1.45) for Nav2 obstacle avoidance test")
 
     # Spawn N robots (Industrial Lift AMR or Waffle Pi)
     if args.slam_map:

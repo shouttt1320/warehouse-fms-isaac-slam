@@ -24,12 +24,19 @@ def _iso_now() -> str:
 class VDA5050Builder:
     """Formats internal FMS robot/order state into VDA 5050 v2.0 JSON dicts."""
 
+    INTERFACE = "uagv"
+    MAJOR_VERSION = "v2"
     VERSION = "2.0.0"
-    MANUFACTURER = "TB3_WarehouseLab"
+    MANUFACTURER = "WarehouseLab"
 
     def __init__(self, map_id: str = "warehouse_v1") -> None:
         self.map_id = map_id
         self._header_seq: dict[str, int] = {}
+
+    @classmethod
+    def topic(cls, robot_id: str, channel: str) -> str:
+        """Standard VDA 5050 MQTT topic: uagv/v2/<manufacturer>/<serial>/<channel>."""
+        return f"{cls.INTERFACE}/{cls.MAJOR_VERSION}/{cls.MANUFACTURER}/{robot_id}/{channel}"
 
     def _next_header(self, key: str) -> int:
         val = self._header_seq.get(key, 0) + 1
@@ -146,4 +153,40 @@ class VDA5050Builder:
                 "charging": state_name == "CHARGING",
             },
             "errors": errors,
+        }
+
+    def build_instant_action(
+        self,
+        robot_id: str,
+        action_type: str,
+        blocking_type: str = "HARD",
+        params: list[dict] | None = None,
+    ) -> dict:
+        """Build a VDA 5050 InstantActions payload (e.g. stopPause, startPause, cancelOrder)."""
+        hid = self._next_header(f"instant_{robot_id}")
+        return {
+            "headerId": hid,
+            "timestamp": _iso_now(),
+            "version": self.VERSION,
+            "manufacturer": self.MANUFACTURER,
+            "serialNumber": robot_id,
+            "actions": [
+                {
+                    "actionType": action_type,
+                    "actionId": f"{action_type}_{robot_id}_{hid}",
+                    "blockingType": blocking_type,
+                    "actionParameters": params or [],
+                }
+            ],
+        }
+
+    def build_connection(self, robot_id: str, connection_state: str = "ONLINE") -> dict:
+        """Build a VDA 5050 Connection payload (ONLINE | OFFLINE | CONNECTIONBROKEN)."""
+        return {
+            "headerId": self._next_header(f"conn_{robot_id}"),
+            "timestamp": _iso_now(),
+            "version": self.VERSION,
+            "manufacturer": self.MANUFACTURER,
+            "serialNumber": robot_id,
+            "connectionState": connection_state,
         }

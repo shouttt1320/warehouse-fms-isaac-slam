@@ -1,0 +1,16 @@
+# Reference Nav2 parameters for Industrial Lift AMR (0.76m x 0.54m) in narrow ~1.15m aisles.
+# Note: fms/nav2_fleet_launch.py instantiates per-robot namespaced copies (/robot_1, /robot_2, ...)
+# from this baseline so multiple AMRs share /map while isolating /{rid}/scan, /{rid}/odom, and /{rid}/cmd_vel.
+
+amr_nav2_defaults:
+  use_sim_time: true
+  robot_radius: 0.32          # Fits cleanly inside ~1.15m warehouse aisles even during 90-deg turns
+  inflation_radius: 0.38      # Tight inflation so narrow corridors remain navigable
+  cost_scaling_factor: 6.0
+  max_vel_x: 0.55
+  max_vel_theta: 1.0
+  xy_goal_tolerance: 0.28
+  yaw_goal_tolerance: 3.14    # Waypoint transit does not require exact heading alignment
+  controller_frequency: 15.0
+  scan_min_range: 0.52
+  scan_max_range: 8.0

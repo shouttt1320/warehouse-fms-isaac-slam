@@ -518,6 +518,8 @@
         <a class="nav-pill" href="#phase2">Phase 2 · FMS</a>
         <a class="nav-pill" href="#phase3">Phase 3 · 3D &amp; VDA</a>
         <a class="nav-pill" href="#phase4">Phase 4 · AMCL</a>
+        <a class="nav-pill" href="#phase5">Phase 5 · MQTT</a>
+        <a class="nav-pill" href="#phase6">Phase 6 · Nav2 &amp; 안전</a>
         <a class="nav-pill" href="#chart">성능 비교</a>
         <button class="btn-print" onclick="window.print()">PDF 저장 / 인쇄</button>
       </div>
@@ -539,10 +541,11 @@
           <span class="chip primary">NVIDIA Isaac Sim 6.2</span>
           <span class="chip primary">ROS 2 Jazzy</span>
           <span class="chip primary">SLAM Toolbox · Cartographer</span>
-          <span class="chip primary">Nav2 (AMCL)</span>
+          <span class="chip primary">Nav2 (AMCL · DWB · Costmap)</span>
           <span class="chip">Hungarian MRTA</span>
           <span class="chip">2-Level CBS MAPF</span>
           <span class="chip">VDA 5050 v2.0</span>
+          <span class="chip">Mosquitto MQTT</span>
           <span class="chip">Python · SciPy</span>
         </div>
 
@@ -656,9 +659,9 @@
             <text x="804" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">WFG DFS · Smart Yield</text>
 
             <rect x="532" y="158" width="172" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
-            <text x="618" y="184" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">VDA 5050 v2.0</text>
-            <text x="618" y="205" text-anchor="middle" font-size="11.2" fill="#334155">Base / Horizon JSON</text>
-            <text x="618" y="225" text-anchor="middle" font-size="11" fill="#64748b">Order · State Telemetry</text>
+            <text x="618" y="184" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">VDA 5050 · MQTT</text>
+            <text x="618" y="205" text-anchor="middle" font-size="11.2" fill="#334155">Mosquitto (:1883) · LWT</text>
+            <text x="618" y="225" text-anchor="middle" font-size="11" fill="#64748b">order · state · instantActions</text>
 
             <rect x="718" y="158" width="172" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" />
             <text x="804" y="184" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Control Room UI</text>
@@ -689,9 +692,9 @@
         </div>
       </section>
 
-      <!-- SECTION 2: 4-PHASE STEP STACK -->
+      <!-- SECTION 2: 5-PHASE STEP STACK -->
       <section class="detail-section">
-        <h2>2. 단계별 구축 및 문제 해결 (Phase 1 → Phase 4)</h2>
+        <h2>2. 단계별 구축 및 문제 해결 (Phase 1 → Phase 6)</h2>
 
         <div class="step-stack">
           <!-- PHASE 1 -->
@@ -841,7 +844,7 @@
           <!-- PHASE 4 -->
           <div class="step-card" id="phase4">
             <div class="step-head">
-              <span class="step-badge success">PHASE 4 · FINAL</span>
+              <span class="step-badge">PHASE 4</span>
               <h3>3D 창고 SLAM 매핑 + 다중 로봇 AMCL 폐루프 통합</h3>
             </div>
             <p class="visual-note" style="margin-top:8px;font-size:13.8px;color:var(--ink-secondary);">
@@ -878,6 +881,51 @@
                 <img src="images/webdashboard2.png" alt="AMCL 평균 오차 3.7cm 및 VDA 5050 Base/Horizon 패킷 실시간 관제 화면" />
                 <figcaption><strong>AMCL 폐루프 &amp; VDA 5050 패킷</strong> — 평균 오차 <span class="accent-t">3.7cm</span> · <code>Base/Horizon</code> JSON 실시간 전송</figcaption>
               </figure>
+            </div>
+          </div>
+
+          <!-- PHASE 5 -->
+          <div class="step-card" id="phase5">
+            <div class="step-head">
+              <span class="step-badge success">PHASE 5 · MQTT</span>
+              <h3>Mosquitto MQTT 브로커 기반 VDA 5050 v2.0 분산 제어 전환</h3>
+            </div>
+            <p class="visual-note" style="margin-top:8px;font-size:13.8px;color:var(--ink-secondary);">
+              FMS가 로봇에 <code>/cmd_vel</code>을 직접 발행하던 중앙 종속 구조를 분리해, 실제 <strong>Mosquitto MQTT 브로커(<code>localhost:1883</code>)</strong>를 사이에 둔 실무 표준 VDA 5050 v2.0 분산 통신(<code>--vda-mqtt</code>)으로 확장했습니다.
+            </p>
+            <div class="summary-stack">
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ① · VDA 5050 4종 표준 MQTT 토픽 완전 분리 제어</strong>
+                FMS는 <code>uagv/v2/WarehouseLab/{rid}/order</code>(Base/Horizon)와 <code>instantActions</code>(<code>stopPause</code>/<code>startPause</code>)만 발행하고, 로봇 측 브리지 에이전트(<code>vda5050_robot_agent.py</code>)가 <strong>오직 <code>released: true</code>(Base) 구간만 자체 주행</strong>하며 <code>state</code>·<code>connection</code>을 MQTT로 보고.
+              </div>
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ② · MQTT LWT 기반 통신 두절 Fail-Safe &amp; 실시간 검증</strong>
+                로봇별 독립 MQTT 클라이언트에 <strong>Last Will &amp; Testament(<code>CONNECTIONBROKEN</code>)</strong>를 등록해 프로세스 비정상 종료 시 FMS가 즉시 <code>FAULT</code> 처리·노드 차단·주문 재할당을 수행. <code>mosquitto_sub</code> 실측으로 4종 토픽 실시간 송수신 및 <code>stopPause</code> 즉각 정지 검증 완료.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 6 -->
+          <div class="step-card" id="phase6">
+            <div class="step-head">
+              <span class="step-badge success">PHASE 6 · NAV2 &amp; WATCHDOG</span>
+              <h3>비정상 주행 감시(Watchdog) &amp; 네임스페이스 Nav2 동적 장애물 회피</h3>
+            </div>
+            <p class="visual-note" style="margin-top:8px;font-size:13.8px;color:var(--ink-secondary);">
+              바퀴 슬립·AMCL 드리프트로 인한 경로 이탈을 실시간 감지하는 <strong>FMS Watchdog</strong>을 구축하고, VDA 5050 로봇 에이전트 하단의 단순 <code>Go-to-Goal</code> 제어기를 <strong>로봇별 독립 네임스페이스 Nav2 (<code>DWB + RTX LiDAR Costmap</code>)</strong>로 고도화해 지도에 없는 미등록 장애물까지 자율 회피하도록 완성했습니다.
+            </p>
+            <div class="summary-stack">
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ① · FMS 비정상 주행 3종 Watchdog &amp; 자동 E-Stop</strong>
+                • <strong><code>OFF_TRACK</code>:</strong> 지정 경로 대비 직교 오차(<code>CTE &gt; 55cm</code>, <code>1.5s</code> 지속) 실시간 감지.<br>
+                • <strong><code>STUCK</code>:</strong> 주행 중 <code>6.0s</code> 간 <code>&lt; 8cm</code> 이동 시 자동 <code>FAULT</code> 전환 + MQTT <code>stopPause</code> 하달.<br>
+                • <strong><code>AMCL_UNCERTAIN</code>:</strong> 위치 추정 공분산(<code>σ &gt; 35cm</code>)을 VDA 5050 <code>localizationScore</code>로 보고하고 관제실 대시보드에 점멸 경보 표시.
+              </div>
+              <div class="summary-card highlight">
+                <strong class="takeaway-title">핵심 결론 ② · 멀티 로봇 네임스페이스 Nav2 통합 &amp; 미등록 장애물 무충돌 회피</strong>
+                • 로봇별 독립 네임스페이스(<code>/{rid}</code>)에 <code>controller_server(DWB)</code> · <code>planner_server(NavFn A*)</code> · <code>behavior_server</code> · <code>bt_navigator</code>를 구동하고, VDA 5050 <code>Base</code> 노드를 <code>NavigateToPose</code> 액션으로 연결.<br>
+                • 3대 전체(<code>--nav2-robots all</code>) 동시 운행 중 지도에 없는 주황색 장애물(<code>UnexpectedCrate</code>)을 RTX LiDAR Costmap으로 실시간 감지해 북쪽 우회(<code>y=1.79→2.20m</code>) 후 <strong>충돌 <span class="accent-t">0건</span> · 근접 경고 <span class="accent-t">0건</span></strong>으로 하차 임무 완수.
+              </div>
             </div>
           </div>
         </div>
@@ -969,10 +1017,10 @@
       <!-- SECTION 4: LIMITATIONS & ROADMAP -->
       <section class="archive-card" aria-label="현재 한계점 및 실무 확장 계획">
         <h3>현재 한계점 및 실무 확장 계획</h3>
-        <p>현재 중앙 FMS가 그래프 노드 간 차동 구동 제어기(<code>Go-to-Goal</code>)로 직접 <code>cmd_vel</code>을 하달하므로, 통로 내 비정형 동적 장애물 회피는 단순 안전 정지 수준으로 구현되어 있습니다.</p>
+        <p>현재 단일 PC 시뮬레이션 환경에서 중앙 FMS(MRTA·MAPF·Watchdog), Mosquitto MQTT(VDA 5050 v2.0), 다중 AMCL 및 네임스페이스 Nav2(DWB + Costmap)까지 전 계층 폐루프 검증을 마쳤습니다. 실제 물류센터 대규모 배포를 위한 확장 과제는 다음과 같습니다.</p>
         <ul>
-          <li><strong>분산 로컬 주행 연동:</strong> 중앙 FMS는 VDA 5050 <code>Base/Horizon</code> 노드 시퀀스만 MQTT 브로커로 하달하고, 각 AMR의 <code>Nav2 Local Planner (MPPI/DWB)</code>가 LiDAR Costmap 기반 회피와 정밀 도킹을 전담하는 실무 표준 구조로 확장.</li>
           <li><strong>대규모 플릿 스케일링:</strong> 20~100대 규모에서도 실시간 계획 시간을 유지하도록 순수 CBS를 <strong>Windowed CBS / ECBS</strong>로 확장.</li>
+          <li><strong>실기 엣지 하드웨어 배포 &amp; 보안:</strong> 로봇 측 <code>AMCL + Nav2 + vda5050_robot_agent.py</code>를 Jetson Orin 등 엣지 PC로 분리하고, Mosquitto 브로커에 <strong>TLS 암호화(8883) · 토픽 ACL · 계정 인증</strong> 적용.</li>
         </ul>
         <div class="hero-actions" style="margin-top: 0;">
           <a class="cta-solid" href="https://github.com/shouttt1320/warehouse-fms-isaac-slam" target="_blank" rel="noopener">GitHub 저장소 · 소스 코드 보기 ↗</a>

@@ -33,6 +33,11 @@ USE_AMCL=false
 ODOM_NOISE="low"
 DRAW_LIDAR=false
 MAP_YAML="${SCRIPT_DIR}/maps/warehouse_realistic.yaml"
+VDA_MQTT=false
+MQTT_HOST="localhost"
+MQTT_PORT="1883"
+NAV2_ROBOTS=""
+UNEXPECTED_BOX=false
 
 usage() {
     cat <<EOF
@@ -51,6 +56,11 @@ Options:
   --odom-noise <off|low|high> Wheel odom noise preset in AMCL mode (default: low)
   --map <yaml>                Saved SLAM map YAML for AMCL (default: maps/warehouse_realistic.yaml)
   --draw-lidar                Visualize 3D RTX LiDAR hit points in Isaac Sim viewport
+  --vda-mqtt                  Use real Mosquitto MQTT broker for VDA 5050 v2.0 decentralized control!
+  --nav2-robots <list|all>    Use Nav2 Local Planner (DWB + LiDAR Costmap) for listed robots (e.g. robot_1 or all)
+  --unexpected-box            Spawn unmapped crate on aisle edge to test Nav2 real-time obstacle avoidance
+  --mqtt-host <host>          MQTT broker host (default: localhost)
+  --mqtt-port <port>          MQTT broker port (default: 1883)
   --port <port>               Web dashboard port (default: 8080)
   --headless                  Run Isaac Sim headless
   -h, --help                  Show help
@@ -71,6 +81,11 @@ while [[ $# -gt 0 ]]; do
         --odom-noise) ODOM_NOISE="$2"; shift 2 ;;
         --map) MAP_YAML="$2"; shift 2 ;;
         --draw-lidar) DRAW_LIDAR=true; shift ;;
+        --vda-mqtt) VDA_MQTT=true; shift ;;
+        --nav2-robots) NAV2_ROBOTS="$2"; VDA_MQTT=true; USE_AMCL=true; shift 2 ;;
+        --unexpected-box) UNEXPECTED_BOX=true; shift ;;
+        --mqtt-host) MQTT_HOST="$2"; shift 2 ;;
+        --mqtt-port) MQTT_PORT="$2"; shift 2 ;;
         --port) PORT="$2"; shift 2 ;;
         --headless) HEADLESS=true; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -85,15 +100,21 @@ export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 
 SIM_PID=""
 AMCL_PID=""
+NAV2_PID=""
+AGENT_PID=""
 FMS_PID=""
 
 cleanup() {
     echo ""
-    echo "[run_fms] Stopping FMS, AMCL, and Simulator..."
+    echo "[run_fms] Stopping FMS, VDA Agent, Nav2, AMCL, and Simulator..."
     [[ -n "${FMS_PID}" ]] && kill -SIGINT "${FMS_PID}" 2>/dev/null || true
+    [[ -n "${AGENT_PID}" ]] && kill -SIGINT "${AGENT_PID}" 2>/dev/null || true
+    [[ -n "${NAV2_PID}" ]] && kill -SIGINT "${NAV2_PID}" 2>/dev/null || true
     [[ -n "${AMCL_PID}" ]] && kill -SIGINT "${AMCL_PID}" 2>/dev/null || true
     [[ -n "${SIM_PID}" ]] && kill -SIGINT "${SIM_PID}" 2>/dev/null || true
     wait "${FMS_PID}" 2>/dev/null || true
+    wait "${AGENT_PID}" 2>/dev/null || true
+    wait "${NAV2_PID}" 2>/dev/null || true
     wait "${AMCL_PID}" 2>/dev/null || true
     wait "${SIM_PID}" 2>/dev/null || true
     echo "[run_fms] Stopped cleanly."
@@ -125,6 +146,7 @@ elif [[ "${SIM_BACKEND}" == "isaac" ]]; then
     [[ "${REALISTIC}" == "true" ]] && ISAAC_ARGS+=(--realistic)
     [[ "${HEADLESS}" == "true" ]] && ISAAC_ARGS+=(--headless)
     [[ "${DYN_OBS}" == "true" ]] && ISAAC_ARGS+=(--dynamic-obstacle)
+    [[ "${UNEXPECTED_BOX}" == "true" ]] && ISAAC_ARGS+=(--unexpected-box)
     if [[ "${USE_AMCL}" == "true" ]]; then
         if [[ ! -f "${MAP_YAML}" ]]; then
             echo "[run_fms] Error: SLAM map not found at ${MAP_YAML}. Run ./run_warehouse_slam.sh --auto first!"
@@ -158,12 +180,42 @@ elif [[ "${SIM_BACKEND}" == "isaac" ]]; then
         AMCL_PID=$!
         sleep 4
     fi
+
+    if [[ -n "${NAV2_ROBOTS}" ]]; then
+        NAV2_LIST="${NAV2_ROBOTS}"
+        if [[ "${NAV2_ROBOTS}" == "all" ]]; then
+            NAV2_LIST=""
+            for i in $(seq 1 "${NUM_ROBOTS}"); do
+                NAV2_LIST="${NAV2_LIST}${NAV2_LIST:+,}robot_${i}"
+            done
+        fi
+        echo "[run_fms] Launching Namespaced Nav2 Local Planner for: ${NAV2_LIST}..."
+        ros2 launch "${SCRIPT_DIR}/fms/nav2_fleet_launch.py" nav2_robots:="${NAV2_LIST}" &
+        NAV2_PID=$!
+        sleep 5
+    fi
 else
     echo "Unknown --sim backend: ${SIM_BACKEND} (use 'sim2d' or 'isaac')"
     exit 1
 fi
 
 LOC_MODE=$([[ "${USE_AMCL}" == "true" ]] && echo "amcl" || echo "gt")
+FMS_EXTRA_ARGS=()
+if [[ "${VDA_MQTT}" == "true" ]]; then
+    echo "[run_fms] Starting On-Robot VDA 5050 MQTT Agents (${NUM_ROBOTS} robots -> ${MQTT_HOST}:${MQTT_PORT}, nav2=${NAV2_ROBOTS:-none})..."
+    python3 "${SCRIPT_DIR}/fms/vda5050_robot_agent.py" \
+        --config "${GRAPH_CFG}" \
+        --robots "${NUM_ROBOTS}" \
+        --localization "${LOC_MODE}" \
+        --max-linear "${MAX_LINEAR}" \
+        --mqtt-host "${MQTT_HOST}" \
+        --mqtt-port "${MQTT_PORT}" \
+        --nav2-robots "${NAV2_ROBOTS}" &
+    AGENT_PID=$!
+    sleep 1
+    FMS_EXTRA_ARGS+=(--vda-mqtt --mqtt-host "${MQTT_HOST}" --mqtt-port "${MQTT_PORT}")
+fi
+
 python3 "${SCRIPT_DIR}/fms/fms_server.py" \
     --config "${GRAPH_CFG}" \
     --robots "${NUM_ROBOTS}" \
@@ -171,7 +223,8 @@ python3 "${SCRIPT_DIR}/fms/fms_server.py" \
     --traffic "${TRAFFIC}" \
     --max-linear "${MAX_LINEAR}" \
     --localization "${LOC_MODE}" \
-    --port "${PORT}" &
+    --port "${PORT}" \
+    "${FMS_EXTRA_ARGS[@]}" &
 FMS_PID=$!
 
 echo "[run_fms] Running! Open http://localhost:${PORT} in your browser. Press Ctrl-C to stop."
